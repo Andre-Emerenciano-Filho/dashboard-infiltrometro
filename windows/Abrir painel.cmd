@@ -1,7 +1,7 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0.."
 if not exist ".venv\Scripts\python.exe" (
-    echo Execute "Preparar painel.cmd" nesta pasta antes de abrir o painel.
+    echo Execute "windows\Preparar painel.cmd" antes de abrir o painel.
     pause
     exit /b 1
 )

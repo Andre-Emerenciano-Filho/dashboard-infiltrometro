@@ -16,6 +16,14 @@ def enderecos_rede(porta):
         ips = socket.gethostbyname_ex(nome)[2]
     except OSError:
         ips = []
+    # No Linux o nome da máquina costuma apontar só para 127.0.1.1. Uma conexão
+    # UDP (que não envia pacotes) revela o IP da interface usada para a rede.
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sonda:
+            sonda.connect(("10.255.255.255", 1))
+            ips.append(sonda.getsockname()[0])
+    except OSError:
+        pass
     hosts = sorted({ip for ip in ips if not ip.startswith("127.")}) or [nome]
     return [f"http://{host}:{porta}/painel" for host in hosts]
 

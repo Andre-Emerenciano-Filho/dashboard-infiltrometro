@@ -1,0 +1,11 @@
+<ul class="gateways">
+  {% for g in resumo_gateways %}
+  <li class="gateway{% if g.online %} online{% endif %}" data-gateway="{{ g.gateway_id }}">
+    <span class="tipo">Gateway · ESP</span>
+    <strong>{{ g.gateway_id }}</strong>
+    <span class="situacao"><i aria-hidden="true"></i><span class="texto-situacao">{{ 'Online' if g.online else ('Offline' if g.ultima_leitura else 'Sem leituras') }}</span></span>
+    <small class="detalhe-gateway">{% if g.infiltrometros %}Repassa {{ g.infiltrometros|length }} infiltrômetro{{ 's' if g.infiltrometros|length != 1 }}: {% for i in g.infiltrometros %}<a href="{{ url_for('painel_infiltrometro', infiltrometro=i) }}">{{ i }}</a>{{ ', ' if not loop.last }}{% endfor %}{% else %}Ainda não repassou leituras{% endif %}</small>
+    {% if g.simulado %}<span class="selo">simulado</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>

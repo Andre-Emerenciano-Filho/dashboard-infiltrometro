@@ -1,0 +1,13 @@
+{#- Seleção do gateway e da quantidade de equipamentos, usada pela simulação e pelo controle de ensaios. -#}
+{% macro seletor(prefixo, infiltrometros, gateways, minimo) %}
+<label for="{{ prefixo }}gateway">Gateway (ESP que envia os dados)</label>
+<select id="{{ prefixo }}gateway" name="gateway" required aria-describedby="{{ prefixo }}ajuda-gateway">
+  {% for g in gateways %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+</select>
+<p id="{{ prefixo }}ajuda-gateway" class="ajuda">Uma única ESP recebe as leituras de todos os infiltrômetros e as repassa ao painel. Cada leitura leva o ID do infiltrômetro que a mediu, então os dados continuam separados.</p>
+<label for="{{ prefixo }}equipamentos">Quantidade de equipamentos</label>
+<select id="{{ prefixo }}equipamentos" name="equipamentos" required aria-describedby="{{ prefixo }}ajuda-equipamentos">
+  {% for n in range(minimo, infiltrometros|length + 1) %}<option value="{{ n }}">{{ n }} equipamento{{ 's' if n > 1 }} ({{ infiltrometros[:n]|join(', ') }})</option>{% endfor %}
+</select>
+<p id="{{ prefixo }}ajuda-equipamentos" class="ajuda">De {{ minimo }} a {{ infiltrometros|length }} infiltrômetros ligados à ESP. Os primeiros IDs da lista são usados, e cada um ganha o próprio ensaio e o próprio CSV.</p>
+{% endmacro %}

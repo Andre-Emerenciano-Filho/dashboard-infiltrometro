@@ -106,3 +106,46 @@ td.vazio { text-align: center; padding: 22px; color: var(--suave); }
   .hero { animation: entrar .3s ease-out; }
   @keyframes entrar { from { opacity: .6; transform: translateY(4px); } }
 }
+.selo { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #f5c542; color: #2b2300; font: 600 .72rem/1.6 Consolas, monospace; vertical-align: middle; }
+/* Infiltrômetros: lista/seletor, página individual e gráficos */
+.unidades-secao, .seletor { margin-top: 18px; }
+.seletor h2 { margin-bottom: 12px; }
+.unidades { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.unidade { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--borda); border-radius: 10px; background: var(--campo); text-decoration: none; }
+.unidade:hover { border-color: var(--acao); }
+.unidade[aria-current="page"] { border: 2px solid var(--acao); background: var(--faixa); }
+.unidade strong { font: 650 1.15rem/1.2 Consolas, monospace; }
+.unidade .selo { justify-self: start; }
+.situacao { display: flex; align-items: center; gap: 7px; font-size: .85rem; font-weight: 600; color: var(--suave); }
+.situacao i { width: 9px; height: 9px; border-radius: 50%; background: #8a99a8; }
+.unidade.online .situacao { color: inherit; }
+.unidade.online .situacao i { background: #2fa866; box-shadow: 0 0 0 3px #2fa86633; }
+.detalhe-unidade { color: var(--suave); }
+.estado.desligado { color: #ffd9a3; }
+.indicadores.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.indicadores small { color: var(--suave); }
+.ensaios { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }
+.ensaios li { padding: 9px 10px; border-bottom: 1px solid var(--borda); border-radius: 6px; }
+.ensaios li.selecionado { background: var(--faixa); font-weight: 650; }
+.grafico-svg { display: block; width: 100%; height: auto; margin-bottom: 18px; }
+.grade-grafico line { stroke: var(--borda); }
+.grade-grafico text, .vazio-grafico { fill: var(--suave); font: 11px Consolas, monospace; }
+.linha { fill: none; stroke-width: 2.2; }
+.linha.nivel { stroke: #1d84d4; } .ponto.nivel { fill: #1d84d4; }
+.linha.ar { stroke: #d46a1d; } .ponto.ar { fill: #d46a1d; } .cor.ar { background: #d46a1d; }
+.linha.agua { stroke: #1d9e8e; } .ponto.agua { fill: #1d9e8e; } .cor.agua { background: #1d9e8e; }
+.legenda { font-size: .82rem; color: var(--suave); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.cor { display: inline-block; width: 14px; height: 4px; border-radius: 2px; }
+@media (max-width: 700px) { .indicadores.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } }
+
+.ajuda { margin: -8px 0 16px; color: var(--suave); font-size: .85rem; }
+/* Gateway (ESP única que repassa as leituras de todos os infiltrômetros) */
+.gateways { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.gateway { display: grid; gap: 4px; padding: 14px 16px; border: 1px dashed var(--acao); border-radius: 10px; background: var(--faixa); }
+.gateway .tipo { font-size: .72rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+.gateway strong { font: 650 1.15rem/1.2 Consolas, monospace; }
+.gateway .selo { justify-self: start; }
+.gateway.online .situacao { color: inherit; }
+.gateway.online .situacao i { background: #2fa866; box-shadow: 0 0 0 3px #2fa86633; }
+.detalhe-gateway { color: var(--suave); }
+.ativos { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--borda); }

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ unidade.infiltrometro_id }} · Infiltrômetro</title>
+  <script src="{{ url_for('static', filename='tema.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='painel.css') }}">
+  <script defer src="{{ url_for('static', filename='infiltrometro.js') }}"></script>
+</head>
+<body>
+  <a class="skip" href="#principal">Pular para o conteúdo</a>
+  <header><div class="bar">
+    <a class="marca" href="/painel"><span class="icone" aria-hidden="true">≋</span> Infiltrômetro</a>
+    <nav aria-label="Seções"><a href="{{ url_for('painel') }}#infiltrometros">Infiltrômetros</a><a href="#ensaios">Ensaios</a>{% if ensaio %}<a href="#graficos">Gráficos</a><a href="#registros">Medições</a>{% endif %}<a href="{{ url_for('painel') }}#historico">Histórico</a>
+      <button type="button" class="tema" aria-pressed="false"><span aria-hidden="true">◐</span> Modo escuro</button>
+    </nav>
+  </div></header>
+  {% set linhas = ensaio.linhas if ensaio else [] %}
+  {% set ultima = linhas[-1] if linhas else none %}
+  <main id="principal" data-infiltrometro="{{ unidade.infiltrometro_id }}" data-ensaio="{{ ensaio.id if ensaio else '' }}">
+    <div class="hero">
+      <div><p class="estado{% if not unidade.online %} desligado{% endif %}" id="estado-unidade"><i></i><span>{{ 'Online' if unidade.online else ('Offline' if unidade.ultima_leitura else 'Sem leituras') }}</span></p>
+      <h1>{{ unidade.infiltrometro_id }}</h1>
+      <p class="sub">{% if ensaio %}Ensaio: <strong>{{ ensaio.nome }}</strong> · {{ 'encerrado' if ensaio.encerrado else 'ativo' }}{% else %}Nenhum ensaio registrado para este infiltrômetro{% endif %}</p>
+      {% if (ensaio and ensaio.gateway_id) or unidade.gateway_id %}<p class="sub">Leituras repassadas pela ESP <strong>{{ ensaio.gateway_id if ensaio and ensaio.gateway_id else unidade.gateway_id }}</strong></p>{% endif %}
+      {% if unidade.simulado or (ensaio and ensaio.origem == 'simulado') %}<p class="sub"><span class="selo">Dados simulados</span></p>{% endif %}</div>
+      <div class="corte" aria-hidden="true"><div class="solo"></div><div class="anel"></div><div class="regua"></div></div>
+    </div>
+
+    <section class="cartao seletor" aria-label="Escolher infiltrômetro">
+      <h2>Escolher infiltrômetro</h2>
+      {% with atual=unidade.infiltrometro_id %}{% include "_unidades.jinja" %}{% endwith %}
+    </section>
+
+    <section class="indicadores quatro" aria-label="Indicadores do ensaio selecionado">
+      <div><span>Última leitura recebida</span><strong id="ind-recebido">{{ unidade.ultima_leitura[11:19] if unidade.ultima_leitura else '—' }}</strong><small id="ind-limite">{% if unidade.limite_s %}offline após {{ unidade.limite_s|round(0)|int }} s sem dados{% endif %}</small></div>
+      <div><span>Último nível</span><strong><span id="ind-nivel">{{ (ultima.nivel_mm or '—') if ultima else '—' }}</span> <small>mm</small></strong></div>
+      <div><span>Pressão do ar · coluna d’água</span><strong><span id="ind-pressoes">{{ (ultima.pressao_ar_kpa ~ ' · ' ~ ultima.pressao_coluna_agua_kpa) if ultima else '—' }}</span> <small>kPa</small></strong></div>
+      <div><span>Medições do ensaio</span><strong id="ind-quantidade">{{ linhas|length }}</strong></div>
+    </section>
+
+    <div class="grade">
+      <section class="cartao" id="ensaios"><h2>Ensaios deste infiltrômetro</h2>
+        {% if unidade.lista_ensaios %}
+        <ul class="ensaios">
+          {% for item in unidade.lista_ensaios %}
+          <li{% if ensaio and item.id == ensaio.id %} class="selecionado"{% endif %}>
+            <a href="{{ url_for('painel_infiltrometro', infiltrometro=unidade.infiltrometro_id, ensaio=item.id) }}"{% if ensaio and item.id == ensaio.id %} aria-current="true"{% endif %}>{{ item.nome }}</a>
+            <small class="codigo-curto">{{ item.id[:8] }} · {{ 'Encerrado' if item.encerrado else 'Ativo' }} · {{ item.quantidade }} leitura{{ 's' if item.quantidade != 1 }}{% if item.origem == 'simulado' %} · simulado{% endif %}</small>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}<p>Inicie um ensaio para {{ unidade.infiltrometro_id }} no <a href="{{ url_for('painel') }}#controle">painel principal</a> ou rode o simulador.</p>{% endif %}
+        {% if ensaio %}<div class="acoes">
+          <a class="secundario" href="{{ url_for('painel', identificador=ensaio.id) }}">Controle do ensaio</a>
+          {% if linhas %}<a class="secundario" href="{{ url_for('baixar_csv', identificador=ensaio.id) }}">Baixar CSV</a>{% endif %}
+        </div>{% endif %}
+        <p id="aviso" role="status" aria-live="polite"></p>
+      </section>
+      {% if ensaio %}
+      <section class="cartao grafico" id="graficos"><h2>Nível da água × tempo</h2>
+        <svg id="grafico-nivel" class="grafico-svg" role="img" aria-label="Nível da água em mm ao longo do tempo em segundos"></svg>
+        <h2>Pressão do ar no recipiente × tempo</h2>
+        <svg id="grafico-ar" class="grafico-svg" role="img" aria-label="Pressão do ar em kPa ao longo do tempo em segundos"></svg>
+        <h2>Pressão da coluna d’água × tempo</h2>
+        <svg id="grafico-agua" class="grafico-svg" role="img" aria-label="Pressão da coluna d’água em kPa ao longo do tempo em segundos"></svg>
+        <p class="legenda">Sem conversão de pressão em nível: a referência de pressão e a calibração ainda não foram confirmadas.</p>
+      </section>
+      {% endif %}
+    </div>
+
+    {% if ensaio %}
+    <section id="registros" class="cartao tabela"><h2>Medições de {{ unidade.infiltrometro_id }} · {{ ensaio.nome }}</h2>
+      <div class="rolagem"><table aria-label="Medições em ordem de gravação"><thead><tr><th>Sequência</th><th>Tempo (ms)</th><th>Nível (mm)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Recebido em</th></tr></thead>
+      <tbody id="corpo-medicoes">{% for linha in linhas %}<tr><td>{{ linha.sequencia }}</td><td>{{ linha.tempo_ms }}</td><td>{{ linha.nivel_mm or '—' }}</td><td>{{ linha.pressao_ar_kpa or '—' }}</td><td>{{ linha.pressao_coluna_agua_kpa or '—' }}</td><td>{{ linha.recebido_em or '—' }}</td></tr>
+      {% else %}<tr><td class="vazio" colspan="6">{{ 'Aguardando a primeira medição.' if not ensaio.encerrado else 'Nenhuma medição registrada.' }}</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    {% endif %}
+  </main>
+</body>
+</html>
