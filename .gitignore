@@ -2,3 +2,11 @@
 __pycache__/
 .pytest_cache/
 dados/
+
+# Configurações pessoais do Claude Code (não versionar)
+.claude/settings.local.json
+
+# Pacote de implantação do agente: cópia idêntica de CLAUDE.md, docs/ e .claude/ já presentes na raiz
+proj_infiltro_Claude_Code_com_UML/
+proj_infiltro_Claude_Code_com_UML.zip
+.ruff_cache/
