@@ -1,0 +1,20 @@
+
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_dia1.py ______________________
+ImportError while importing test module '/home/andre/projetos/proj_infiltro/tests/test_dia1.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_dia1.py:3: in <module>
+    from app import app
+E   ModuleNotFoundError: No module named 'app'
+_____________________ ERROR collecting tests/test_dia2.py ______________________
+ImportError while importing test module '/home/andre/projetos/proj_infiltro/tests/test_dia2.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_dia2.py:10: in <module>

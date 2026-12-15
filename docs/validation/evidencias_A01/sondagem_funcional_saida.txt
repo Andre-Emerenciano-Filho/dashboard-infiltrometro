@@ -1,0 +1,72 @@
+[P01] simulador CLI 3 instrumentos via ESP-01, código de saída: 0
+[P01] arquivos gravados: ['INF-01/csv', 'INF-01/encerrado', 'INF-01/json', 'INF-02/csv', 'INF-02/encerrado', 'INF-02/json', 'INF-03/csv', 'INF-03/encerrado', 'INF-03/json']
+[P01] INF-01: linhas / IDs no CSV: (6, ['INF-01'])
+[P01] INF-02: linhas / IDs no CSV: (6, ['INF-02'])
+[P01] INF-03: linhas / IDs no CSV: (6, ['INF-03'])
+[P02] status / mimetype / disposition: (200, 'text/csv', 'attachment; filename=68c88344-3c00-41ab-8d3f-e1288bf8d04d.csv')
+[P02] BOM UTF-8 presente: True
+[P02] cabeçalho: recebido_em;infiltrometro_id;ensaio_id;sequencia;tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa;nivel_mm
+[P02] primeira linha de dados: 2026-12-15T13:10:18.563-03:00;INF-01;68c88344-3c00-41ab-8d3f-e1288bf8d04d;1;0;101.3;0.98;100.0
+[P02] terminador de linha: CRLF
+[P03] rotas com 'csv': ['/painel/<uuid:identificador>/csv']
+[P03] GET /painel/csv: 404
+[P03] GET /api/csv: 404
+[P03] GET /painel/geral/csv: 404
+[P03] GET /api/campanhas: 404
+[P04] 1º envio / reenvio idêntico / mesma seq com outro valor: [(201, 'gravada'), (200, 'duplicada'), (409, {'erro': 'Sequência já utilizada com valores diferentes.'})]
+[P04] reenvio idêntico após reinício: (200, 'duplicada')
+[P04] lacuna informada após seq 3: 1
+[P04] linhas no CSV: 2
+[P05] NaN literal: (400, 'pressao_ar_kpa deve ser um número finito.')
+[P05] Infinity literal: (400, 'pressao_ar_kpa deve ser um número finito.')
+[P05] pressao como texto: (400, 'pressao_ar_kpa deve ser um número finito.')
+[P05] sequencia booleana: (400, 'sequencia deve ser um inteiro positivo.')
+[P05] sequencia 0: (400, 'sequencia deve ser um inteiro positivo.')
+[P05] tempo negativo: (400, 'tempo_ms deve ser um inteiro não negativo.')
+[P05] campo extra: (400, 'Campos esperados: infiltrometro_id, ensaio_id, sequencia, tempo_ms, pressao_ar_kpa, pressao_coluna_agua_kpa, nivel_mm (nivel_mm e gateway_id são opcionais).')
+[P05] sem pressao_ar: (400, 'Campos esperados: infiltrometro_id, ensaio_id, sequencia, tempo_ms, pressao_ar_kpa, pressao_coluna_agua_kpa, nivel_mm (nivel_mm e gateway_id são opcionais).')
+[P05] ensaio_id inválido: (400, 'ensaio_id deve ser o identificador devolvido ao iniciar o ensaio.')
+[P05] infiltrometro_id ../x: (400, 'infiltrometro_id inválido.')
+[P05] ensaio de outro infiltrômetro: (409, 'O ensaio 4aa3c1a7-cd91-4c7e-a58d-7009987bf140 não pertence ao infiltrômetro INF-02.')
+[P05] gateway diferente: (409, 'O ensaio 4aa3c1a7-cd91-4c7e-a58d-7009987bf140 não está vinculado ao gateway ESP-99.')
+[P05] JSON malformado: (400, 'Campos esperados: infiltrometro_id, ensaio_id, sequencia, tempo_ms, pressao_ar_kpa, pressao_coluna_agua_kpa, nivel_mm (nivel_mm e gateway_id são opcionais).')
+[P05] Content-Type text/plain: 415
+[P05] linhas no CSV após inválidos (esperado 2): 2
+[P06] IDs listados em /api/infiltrometros: ['INF-01', 'INF-02', 'INF-03', 'INF-04', 'INF-05', 'INF-06', 'INF-07']
+[P06] GET /painel/infiltrometros/INF-07: 200
+[P06] gateway repassa: ['INF-01', 'INF-02', 'INF-03', 'INF-04', 'INF-05', 'INF-06', 'INF-07']
+[P06] painel: simulação com 5 equipamentos: (400, {'erro': 'Escolha de 1 a 4 equipamentos.'})
+[P07] API: 2º ensaio ativo no mesmo infiltrômetro: 201
+[P07] painel: 2º ensaio ativo no mesmo infiltrômetro: 409
+[P07] ensaios_ativos informados ao gateway: ['dca4fc19']
+[P07] ensaios ativos de fato: ['dca4fc19', 'e37cc92b']
+[P08] medição em ensaio encerrado: (409, {'erro': 'Ensaio encerrado.'})
+[P08] download de ensaio sem medições: (409, {'erro': 'Este ensaio ainda não tem medições para exportar.'})
+[P08] encerrar ensaio inexistente: 404
+[P09] seq 1 gravado: ('9007199254740993', '101.30000000000001', '1e-07', "''")
+[P09] seq 2 gravado: ('9007199254740994', '101.0', '0.0', "''")
+[P09] seq 3 gravado: ('9007199254740995', '-0.0', '123456789.12345679', "''")
+[P09] seq 4 gravado: ('9007199254740996', '5e-324', '1.7976931348623157e+308', "''")
+[P09] API devolve seq 1: (101.30000000000001, 1e-07)
+[P09] reenvio de 101 (int) após gravado 101.0: (200, 'duplicada')
+[P10] 200 downloads concorrentes: erros de formato: nenhum
+[P10] linhas vistas (min, max): (1, 50)
+[P11] medição com CSV somente leitura: (500, 'text/html', b'<!doctype html>\n<html lang=en>\n<title>500 Internal Server Er')
+[P11] linhas após falha (esperado 1): 1
+[P11] reenvio da mesma seq após falha: 500
+[P11] reenvio após recuperar permissão: (201, 'gravada')
+[P12] medição após linha parcial (reinício): (500, 'text/html')
+[P12] GET /api/infiltrometros com linha parcial: 200
+[P12] GET /painel com linha parcial: 200
+[P13] painel do ensaio legado: 200
+[P13] CSV legado: sequencia;tempo_ms;nivel_mm
+[P14] ordem gravada para chegada 3,1,2: ['3', '1', '2']
+[P15] /static/painel.css: 200
+[P15] /static/painel.js: 200
+[P15] /static/infiltrometro.js: 200
+[P15] /static/tema.js: 200
+[P15] URLs externas no HTML do painel: []
+[P16] /api/infiltrometros com 20 ensaios × 5000 linhas (média de 3, s): 0.144
+[P16] /api/gateways com 20 ensaios × 5000 linhas (média de 3, s): 0.142
+[P16] /painel com 20 ensaios × 5000 linhas (média de 3, s): 0.426
+[P17] linhas de log WARNING/ERROR capturadas: ['ERROR:app:Exception on /api/medicoes [POST]', 'ERROR:app:Exception on /api/medicoes [POST]', 'ERROR:app:Exception on /api/medicoes [POST]']
