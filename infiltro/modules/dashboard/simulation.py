@@ -1,58 +1,32 @@
-"""Simulação iniciada pelo painel, enviada pelas rotas /api desta mesma aplicação.
+"""Simulação iniciada pelo painel: o gateway simulado envia pelas rotas /api desta aplicação (ADR-0002).
 
-Comportamento movido sem mudança de ``app.py`` (A03). Será substituído pelo
-``InProcessTransport`` e pelo ``SimulationRunner`` na A05 (ADR-0002).
+Usa as séries legadas (com ``nivel_mm``) enquanto o painel ainda mostra o gráfico de
+nível; a troca para ``SyntheticSeries`` acompanha a retirada do nível das
+visualizações (A12/A13, ADR-0009).
 """
 
-import logging
+import time
+from collections.abc import Callable, Sequence
 
-import requests
 from flask import Flask
 
-from simulador import simular_gateway
+from infiltro.modules.gateway.mock_gateway import MockGateway
+from infiltro.modules.gateway.transport import InProcessTransport
+from infiltro.modules.gateway.series import SyntheticSeries
+from simulador import SERIES, leitura_simulada
 
-logger = logging.getLogger(__name__)
-
-
-class _RespostaInterna:
-    """Resposta do cliente de teste do Flask com a interface usada pelo simulador."""
-
-    def __init__(self, resposta):
-        self._resposta = resposta
-        self.status_code = resposta.status_code
-
-    def raise_for_status(self):
-        if self.status_code >= 400:
-            raise requests.HTTPError(f"{self.status_code}: {self._resposta.get_json()}")
-
-    def json(self):
-        return self._resposta.get_json()
+_SERIES_NOVAS = SyntheticSeries()
 
 
-class ClienteInterno:
-    """Envia as leituras do simulador pelas rotas /api deste mesmo servidor.
-
-    Passa pela mesma validação e gravação das leituras do hardware, sem depender
-    de rede nem de saber em que porta o painel está.
-    """
-
-    def __init__(self, app: Flask):
-        self._cliente = app.test_client()
-
-    def post(self, rota, json=None, timeout=None):
-        return _RespostaInterna(self._cliente.post(rota, json=json))
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *erro):
-        return False
+def panel_reading(device_id: str, session_id: str, sequence: int, elapsed_ms: int, gateway_id: str | None) -> dict:
+    """Séries legadas (com ``nivel_mm``) para INF-01..INF-04; as demais IDs, sem nível (A06)."""
+    if device_id in SERIES:
+        return leitura_simulada(device_id, session_id, sequence, elapsed_ms, gateway_id)
+    return _SERIES_NOVAS.reading(device_id, session_id, sequence, elapsed_ms, gateway_id)
 
 
-def simular_em_segundo_plano(app: Flask, quantidade, intervalo, equipamentos, gateway, nome):
-    """Corpo da thread de simulação em tempo real; registra falhas no log."""
-    try:
-        simular_gateway("", quantidade, intervalo, equipamentos, gateway, nome, ClienteInterno(app))
-    except Exception:  # noqa: BLE001 - a thread não tem a quem devolver o erro
-        logger.exception("Simulação em segundo plano interrompida (gateway=%s, equipamentos=%s)",
-                         gateway, ",".join(equipamentos))
+def panel_gateway(app: Flask, devices: Sequence[str], gateway_id: str, interval_s: float,
+                  step_ms: int | None = None, sleep: Callable[[float], object] = time.sleep) -> MockGateway:
+    """Gateway simulado que passa pela mesma validação e gravação de ``POST /api/medicoes``."""
+    return MockGateway(gateway_id, devices, InProcessTransport(app), reading_factory=panel_reading,
+                       interval_s=interval_s, step_ms=step_ms, sleep=sleep)

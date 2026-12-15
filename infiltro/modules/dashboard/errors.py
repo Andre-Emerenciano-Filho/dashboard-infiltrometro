@@ -6,7 +6,7 @@ from flask import Flask, request
 from werkzeug.exceptions import InternalServerError
 
 from armazenamento import Conflito
-from infiltro.core.exceptions import ValidationError
+from infiltro.core.exceptions import ConflictError, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,7 @@ def register_error_handlers(app: Flask) -> None:
         return {"erro": str(erro)}, 400
 
     @app.errorhandler(Conflito)
+    @app.errorhandler(ConflictError)
     def conflito(erro):
         return {"erro": str(erro)}, 409
 

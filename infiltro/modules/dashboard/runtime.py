@@ -1,5 +1,7 @@
 """Dependências da camada HTTP, registradas pela factory e lidas pelas rotas."""
 
+import threading
+import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from threading import Thread
@@ -8,13 +10,22 @@ from typing import Any
 from flask import current_app
 
 from infiltro.config import Settings
+from infiltro.modules.devices.device_manager import DeviceManager
+from infiltro.modules.experiment.campaign_store import JsonCampaignStore
+from infiltro.modules.experiment.experiment_manager import ExperimentManager
+from infiltro.modules.experiment.session_store import CsvSessionStore
+from infiltro.modules.gateway.simulation_runner import SimulationRunner
+
+# Um ExperimentManager (e um lock de ciclo de vida) por objeto de armazenamento.
+_experimentos: "weakref.WeakKeyDictionary[Any, ExperimentManager]" = weakref.WeakKeyDictionary()
+_experimentos_lock = threading.Lock()
 
 EXTENSAO = "infiltro"
 
 
 @dataclass
 class Runtime:
-    """Armazenamento (via provedor), configuração e simulações em andamento de uma aplicação.
+    """Armazenamento (via provedor), configuração e simulações (``SimulationRunner``) de uma aplicação.
 
     O armazenamento é obtido a cada requisição por ``storage_provider`` para que a
     fachada ``app.py`` continue permitindo substituir ``app.dados`` (testes atuais).
@@ -23,10 +34,30 @@ class Runtime:
     storage_provider: Callable[[], Any]
     settings: Settings
     simulations: list[Thread] = field(default_factory=list)
+    simulation_runner: SimulationRunner = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.simulation_runner = SimulationRunner(self.simulations, self.settings.max_simulations)
 
     @property
     def storage(self) -> Any:
         return self.storage_provider()
+
+    @property
+    def experiments(self) -> ExperimentManager:
+        """Ciclo de vida de campanhas e ensaios do armazenamento atual (ADR-0003, ADR-0007)."""
+        storage = self.storage
+        with _experimentos_lock:
+            gerente = _experimentos.get(storage)
+            if gerente is None:
+                gerente = ExperimentManager(CsvSessionStore(storage), JsonCampaignStore(storage.pasta))
+                _experimentos[storage] = gerente
+            return gerente
+
+    @property
+    def devices(self) -> DeviceManager:
+        """Registro de infiltrômetros e gateways sobre o armazenamento atual (ADR-0006)."""
+        return DeviceManager(self.storage, self.settings.devices, self.settings.gateways)
 
 
 def runtime() -> Runtime:

@@ -3,11 +3,12 @@ import json
 import os
 from datetime import datetime
 from pathlib import Path
-from statistics import median
 from threading import Lock
 from uuid import UUID, uuid4
 
 from infiltro.core.identifiers import DEVICE_ID_PATTERN, GATEWAY_ID_PATTERN
+from infiltro.modules.devices import connection_status
+from infiltro.modules.devices.device_manager import DeviceManager, UnknownDeviceError, UnknownGatewayError
 
 
 # Contrato provisório (v0). Formato, unidades e frequência definitivos serão
@@ -22,13 +23,11 @@ ID_INFILTROMETRO = DEVICE_ID_PATTERN
 ID_GATEWAY = GATEWAY_ID_PATTERN  # mesmo formato de ID para a ESP que repassa as leituras
 ORIGENS = ("simulado", "equipamento")
 
-# Hipótese reversível para o estado online/offline: o limite acompanha a
-# frequência de envio. Usa FATOR_LIMITE vezes a mediana dos intervalos entre as
-# últimas leituras, com piso em LIMITE_MINIMO_S. Sem intervalo conhecido (uma
-# leitura só), usa LIMITE_PADRAO_S.
-FATOR_LIMITE = 3
-LIMITE_MINIMO_S = 10.0
-LIMITE_PADRAO_S = 30.0
+# Hipótese reversível do estado online/offline, definida em
+# infiltro/modules/devices/connection_status.py (nomes mantidos por compatibilidade).
+FATOR_LIMITE = connection_status.FACTOR
+LIMITE_MINIMO_S = connection_status.MINIMUM_S
+LIMITE_PADRAO_S = connection_status.DEFAULT_S
 
 
 class Conflito(Exception):
@@ -57,7 +56,7 @@ class EnsaiosCSV:
         self._indices = {}
         self._caminhos = {}
 
-    def criar(self, colunas, nome=None, linhas=(), infiltrometro=None, origem=None, gateway=None):
+    def criar(self, colunas, nome=None, linhas=(), infiltrometro=None, origem=None, gateway=None, campanha=None):
         colunas = tuple(colunas)
         if not colunas or not all(isinstance(c, str) and c.strip() for c in colunas):
             raise ValueError("Informe nomes de colunas preenchidos.")
@@ -84,6 +83,8 @@ class EnsaiosCSV:
                         "nome": nome, "origem": origem, "criado_em": agora(), "contrato": CONTRATO,
                         "gateway_id": gateway,
                     }
+                    if campanha is not None:
+                        meta["campanha_id"] = str(campanha)  # só nos ensaios novos (ADR-0003)
                     caminho.with_suffix(".json").write_text(
                         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
                 elif nome:
@@ -117,6 +118,7 @@ class EnsaiosCSV:
             "infiltrometro_id": meta.get("infiltrometro_id"),
             "origem": meta.get("origem"),
             "gateway_id": meta.get("gateway_id"),
+            "campanha_id": meta.get("campanha_id"),
             "encerrado": caminho.with_suffix(".encerrado").exists(),
         }
 
@@ -137,6 +139,8 @@ class EnsaiosCSV:
     def historico(self):
         ensaios = []
         for caminho in [*self.pasta.glob("*.csv"), *self.pasta.glob("*/*.csv")]:
+            if caminho.parent.name.startswith("_"):
+                continue  # _campanhas/ e outras pastas internas não são infiltrômetros
             try:
                 identificador = UUID(caminho.stem)
             except ValueError:
@@ -171,105 +175,33 @@ class EnsaiosCSV:
         return list(csv.DictReader(linhas, fieldnames=next(csv.reader([cabecalho], delimiter=";")),
                                    delimiter=";"))
 
-    def infiltrometros(self, conhecidos=(), momento=None):
-        """Resumo de cada infiltrômetro: ensaios, última leitura válida e estado online.
+    def cauda(self, identificador, quantidade=6):
+        """Últimas ``quantidade`` linhas do CSV do ensaio (leitura para o registro de equipamentos)."""
+        with self._lock:
+            return self._cauda(self._arquivo(identificador), quantidade)
 
-        Lista os IDs com pasta em dados/ e os IDs conhecidos (mesmo sem dados).
-        """
-        momento = momento or datetime.now().astimezone()
-        ensaios = [e for e in self.historico() if e["infiltrometro_id"]]
-        ids = {*conhecidos, *(e["infiltrometro_id"] for e in ensaios)}
-        return [self._resumo(i, [e for e in ensaios if e["infiltrometro_id"] == i], momento)
-                for i in sorted(ids)]
+    # Fachadas de compatibilidade (A06): o resumo de infiltrômetros e gateways mora em
+    # infiltro.modules.devices.DeviceManager, que só lê este armazenamento.
+    def infiltrometros(self, conhecidos=(), momento=None):
+        """Resumo de cada infiltrômetro com ensaios ou conhecido, em ordem natural de ID."""
+        return [d.to_summary() for d in DeviceManager(self, conhecidos).list_devices(momento)]
 
     def infiltrometro(self, infiltrometro, momento=None):
-        if not ID_INFILTROMETRO.fullmatch(infiltrometro):
-            raise FileNotFoundError(infiltrometro)
-        momento = momento or datetime.now().astimezone()
-        ensaios = [e for e in self.historico() if e["infiltrometro_id"] == infiltrometro]
-        return {**self._resumo(infiltrometro, ensaios, momento), "lista_ensaios": ensaios}
-
-    def _resumo(self, infiltrometro, ensaios, momento):
-        resumo = {
-            "infiltrometro_id": infiltrometro,
-            "ensaios": len(ensaios), "simulado": any(e["origem"] == "simulado" for e in ensaios),
-            "ensaio_ativo": next(({"id": e["id"], "nome": e["nome"]} for e in ensaios
-                                  if not e["encerrado"]), None),
-            # Gateway do ensaio mais recente: por onde as leituras desta unidade chegam.
-            "gateway_id": next((e["gateway_id"] for e in ensaios), None),
-        }
-        # historico() já vem do CSV gravado mais recentemente para o mais antigo.
-        return {**resumo, **self._estado(next((e for e in ensaios if e["quantidade"]), None), momento)}
-
-    def _estado(self, recente, momento):
-        """Online/offline pela última leitura válida do ensaio ``recente``."""
-        resumo = {"online": False, "ultima_leitura": None, "segundos_desde": None,
-                  "limite_s": None, "ultimo_nivel_mm": None}
-        if recente is None:
-            return resumo
-        with self._lock:
-            cauda = self._cauda(self._arquivo(recente["id"]))
-        horarios = []
-        for linha in cauda:
-            try:
-                horarios.append(datetime.fromisoformat(linha["recebido_em"]))
-            except (KeyError, TypeError, ValueError):
-                continue
-        if not horarios:
-            return resumo
-        intervalos = [(b - a).total_seconds() for a, b in zip(horarios, horarios[1:])]
-        limite = (max(LIMITE_MINIMO_S, FATOR_LIMITE * median(intervalos))
-                  if intervalos else LIMITE_PADRAO_S)
-        desde = max(0.0, (momento - horarios[-1]).total_seconds())
-        resumo.update(online=desde <= limite, ultima_leitura=horarios[-1].isoformat(),
-                      segundos_desde=round(desde, 1), limite_s=round(limite, 1),
-                      ultimo_nivel_mm=_numero(cauda[-1].get("nivel_mm") or ""))
-        return resumo
+        try:
+            device = DeviceManager(self).device(infiltrometro, momento)
+        except UnknownDeviceError as erro:
+            raise FileNotFoundError(infiltrometro) from erro
+        return {**device.to_summary(), "lista_ensaios": list(device.sessions)}
 
     def gateways(self, conhecidos=(), momento=None):
-        """Resumo de cada gateway (ESP que repassa as leituras dos infiltrômetros).
-
-        O gateway não grava CSV próprio: o estado dele sai dos ensaios vinculados
-        a ele. Fica online se ao menos um infiltrômetro que ele repassa está
-        online, isto é, se ele entregou uma leitura válida dentro do limite.
-        """
-        momento = momento or datetime.now().astimezone()
-        ensaios = [e for e in self.historico() if e["infiltrometro_id"] and e["gateway_id"]]
-        ids = {*conhecidos, *(e["gateway_id"] for e in ensaios)}
-        return [self._resumo_gateway(g, [e for e in ensaios if e["gateway_id"] == g], momento)
-                for g in sorted(ids)]
+        """Resumo de cada gateway (ESP que repassa as leituras dos infiltrômetros)."""
+        return DeviceManager(self, known_gateways=conhecidos).list_gateways(momento)
 
     def gateway(self, gateway, conhecidos=(), momento=None):
-        if not ID_GATEWAY.fullmatch(gateway):
-            raise FileNotFoundError(gateway)
-        momento = momento or datetime.now().astimezone()
-        ensaios = [e for e in self.historico() if e["infiltrometro_id"] and e["gateway_id"] == gateway]
-        if not ensaios and gateway not in conhecidos:
-            raise FileNotFoundError(gateway)
-        return self._resumo_gateway(gateway, ensaios, momento)
-
-    def _resumo_gateway(self, gateway, ensaios, momento):
-        unidades = sorted({e["infiltrometro_id"] for e in ensaios})
-        estados = {i: self._estado(next((e for e in ensaios if e["infiltrometro_id"] == i and e["quantidade"]),
-                                        None), momento) for i in unidades}
-        recebidas = [(s["ultima_leitura"], i) for i, s in estados.items() if s["ultima_leitura"]]
-        ultima = max(recebidas, key=lambda par: datetime.fromisoformat(par[0]), default=(None, None))[0]
-        ativos = {}
-        for e in ensaios:  # do mais recente para o mais antigo: fica o ativo mais novo
-            if not e["encerrado"]:
-                ativos.setdefault(e["infiltrometro_id"], {"infiltrometro_id": e["infiltrometro_id"],
-                                                          "ensaio_id": e["id"], "nome": e["nome"]})
-        return {
-            "gateway_id": gateway,
-            "online": any(s["online"] for s in estados.values()),
-            "ultima_leitura": ultima,
-            "segundos_desde": (round(max(0.0, (momento - datetime.fromisoformat(ultima)).total_seconds()), 1)
-                               if ultima else None),
-            "infiltrometros": unidades,
-            "infiltrometros_online": [i for i, s in estados.items() if s["online"]],
-            "ensaios_ativos": [ativos[i] for i in sorted(ativos)],
-            "simulado": any(e["origem"] == "simulado" for e in ensaios),
-        }
+        try:
+            return DeviceManager(self, known_gateways=conhecidos).gateway(gateway, momento)
+        except UnknownGatewayError as erro:
+            raise FileNotFoundError(gateway) from erro
 
     def registrar(self, identificador, medicao):
         with self._arquivo(identificador).open("r+", newline="", encoding="utf-8-sig") as arquivo:

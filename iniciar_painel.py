@@ -61,6 +61,9 @@ def main():
             servidor.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            # Encerra os ensaios das simulações em tempo real ainda em andamento.
+            app.extensions["infiltro"].simulation_runner.cancel_all()
 
 
 if __name__ == "__main__":

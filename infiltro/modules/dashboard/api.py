@@ -6,9 +6,9 @@ traduzem HTTP. Contrato documentado em docs/data_contract.md.
 
 from flask import Blueprint, abort, request
 
-from armazenamento import COLUNAS
 from infiltro.modules.dashboard.pages import unidade_ou_404
 from infiltro.modules.dashboard.runtime import runtime
+from infiltro.modules.devices.device_manager import UnknownGatewayError
 from infiltro.modules.distribution.gateway_receiver import GatewayReceiver
 
 bp = Blueprint("api", __name__, url_prefix="/api")
@@ -30,8 +30,7 @@ def medicao_json(linha):
 
 @bp.get("/infiltrometros")
 def listar_infiltrometros():
-    rt = runtime()
-    return {"infiltrometros": rt.storage.infiltrometros(list(rt.settings.devices))}
+    return {"infiltrometros": [d.to_summary() for d in runtime().devices.list_devices()]}
 
 
 @bp.get("/infiltrometros/<infiltrometro>")
@@ -43,8 +42,7 @@ def detalhar_infiltrometro(infiltrometro):
 
 @bp.get("/gateways")
 def listar_gateways():
-    rt = runtime()
-    return {"gateways": rt.storage.gateways(list(rt.settings.gateways))}
+    return {"gateways": runtime().devices.list_gateways()}
 
 
 @bp.get("/gateways/<gateway>")
@@ -56,23 +54,22 @@ def detalhar_gateway(gateway):
     """
     rt = runtime()
     try:
-        return rt.storage.gateway(gateway, list(rt.settings.gateways))
-    except FileNotFoundError:
+        resumo = rt.devices.gateway(gateway)
+    except UnknownGatewayError:
         abort(404)
+    campanha = rt.experiments.active_campaign(gateway)
+    return {**resumo, "campanha_ativa": campanha.to_json() if campanha else None}
 
 
 @bp.post("/gateways/<gateway>/encerrar")
 def encerrar_gateway(gateway):
     """Encerra de uma vez todos os ensaios ativos vinculados ao gateway."""
     rt = runtime()
-    dados = rt.storage
     try:
-        ativos = dados.gateway(gateway, list(rt.settings.gateways))["ensaios_ativos"]
-    except FileNotFoundError:
+        rt.devices.gateway(gateway)
+    except UnknownGatewayError:
         abort(404)
-    for item in ativos:
-        dados.encerrar(item["ensaio_id"])
-    return {"gateway_id": gateway, "encerrados": [item["ensaio_id"] for item in ativos]}
+    return {"gateway_id": gateway, "encerrados": rt.experiments.close_gateway(gateway)}
 
 
 @bp.get("/ensaios/<uuid:identificador>/medicoes")
@@ -85,10 +82,11 @@ def medicoes(identificador):
 @bp.post("/ensaios")
 def iniciar():
     pedido = receiver.parse_session_request(request.get_json(silent=True))
-    identificador = runtime().storage.criar(COLUNAS, pedido.nome, infiltrometro=pedido.infiltrometro_id,
-                                            origem=pedido.origem, gateway=pedido.gateway_id)
-    return {"ensaio_id": str(identificador), "infiltrometro_id": pedido.infiltrometro_id,
-            "gateway_id": pedido.gateway_id, "estado": "ativo"}, 201
+    campanha, criados = runtime().experiments.start_sessions(
+        [pedido.infiltrometro_id], name=pedido.nome, origin=pedido.origem, gateway_id=pedido.gateway_id,
+        created_by="api_v0")
+    return {"ensaio_id": criados[pedido.infiltrometro_id], "infiltrometro_id": pedido.infiltrometro_id,
+            "gateway_id": pedido.gateway_id, "estado": "ativo", "campanha_id": campanha.campaign_id}, 201
 
 
 @bp.post("/medicoes")
@@ -105,5 +103,5 @@ def medir():
 
 @bp.post("/ensaios/<uuid:identificador>/encerrar")
 def encerrar(identificador):
-    runtime().storage.encerrar(identificador)
+    runtime().experiments.close_session(str(identificador))
     return {"ensaio_id": str(identificador), "estado": "encerrado"}

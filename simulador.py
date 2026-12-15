@@ -1,7 +1,12 @@
-"""Simula infiltrômetros enviando leituras pela mesma API prevista para o hardware.
+"""Linha de comando e fachada legada do gateway simulado (A05, ADR-0002).
 
-Cada infiltrômetro tem um ID fixo e uma série sintética própria. As séries são
-hipóteses do simulador, sem relação física confirmada entre pressão e nível.
+O padrão é uma única ESP simulada (``MockGateway``) repassando as leituras de N
+infiltrômetros pela mesma API prevista para o hardware, só com as três grandezas
+do contrato. As séries são hipóteses de teste, sem significado físico.
+
+As funções ``leitura_simulada``, ``nivel_simulado``, ``simular``, ``simular_varios``
+e ``simular_gateway`` são mantidas como legado: ainda geram ``nivel_mm`` porque
+testes e o painel atual (gráfico de nível, até a A12/A13) dependem delas.
 """
 
 import argparse
@@ -12,6 +17,12 @@ from contextlib import nullcontext
 
 import requests
 
+from infiltro.config import configure_logging
+from infiltro.core.exceptions import InfiltroError
+from infiltro.core.identifiers import is_valid_device_id
+from infiltro.modules.gateway.mock_gateway import MockGateway
+from infiltro.modules.gateway.series import DEFAULT_GATEWAY_IDS, SyntheticSeries, default_device_ids
+from infiltro.modules.gateway.transport import HttpTransport
 from selecao import SelecaoInvalida, selecionar_equipamentos
 
 
@@ -24,9 +35,7 @@ SERIES = {
     "INF-04": {"nivel": (180.0, -1.5), "pressao_ar": (100.50, -0.04), "pressao_agua": (1.760, -0.015)},
 }
 INFILTROMETROS = tuple(SERIES)
-# Hipótese reversível: uma única ESP32 (gateway) recebe as leituras de todos os
-# infiltrômetros e as repassa ao servidor. O ID definitivo vem do firmware.
-GATEWAYS = ("ESP-01",)
+GATEWAYS = DEFAULT_GATEWAY_IDS  # uma única ESP (hipótese reversível, ADR-0002)
 
 
 def _valor(inicio, passo, sequencia, minimo=None):
@@ -113,74 +122,89 @@ def simular_varios(url, quantidade, intervalo, infiltrometros=INFILTROMETROS, no
 
 def simular_gateway(url, quantidade, intervalo, infiltrometros=INFILTROMETROS, gateway=GATEWAYS[0], nome=None,
                     cliente=None, passo_ms=None):
-    """Simula uma única ESP (gateway) repassando as leituras de vários infiltrômetros.
+    """Legado: uma ESP simulada com as séries antigas (inclui ``nivel_mm``).
 
-    Abre um ensaio por infiltrômetro, todos vinculados ao gateway, e envia as
-    leituras intercaladas por um só cliente, como a ESP fará: a cada rodada,
-    uma leitura de cada infiltrômetro. Cada leitura leva o próprio
-    ``infiltrometro_id``, então os dados continuam separados por unidade.
-    Devolve {infiltrometro_id: ensaio_id}.
+    Delega ao ``MockGateway``. ``cliente``, se dado, substitui a sessão HTTP
+    (objeto com ``post(url, json=, timeout=)``). Devolve {infiltrometro_id: ensaio_id}.
     """
     for infiltrometro in infiltrometros:
         if infiltrometro not in SERIES:
             raise ValueError(f"Infiltrômetro sem série simulada: {infiltrometro}")
-    base = url.rstrip("/") + "/api"
-    with (requests.Session() if cliente is None else nullcontext(cliente)) as cliente:
-        ensaios = {}
-        for infiltrometro in infiltrometros:
-            inicio = cliente.post(base + "/ensaios", json={
-                "infiltrometro_id": infiltrometro, "gateway_id": gateway, "origem": "simulado",
-                "nome": nome or f"Simulação {infiltrometro} via {gateway}",
-            }, timeout=5)
-            inicio.raise_for_status()
-            ensaios[infiltrometro] = inicio.json()["ensaio_id"]
-            print(f"[{gateway}] {infiltrometro}: ensaio {ensaios[infiltrometro]}", flush=True)
-        origem = time.monotonic()
-        for seq in range(1, quantidade + 1):
-            for infiltrometro, ensaio_id in ensaios.items():
-                tempo_ms = ((seq - 1) * passo_ms if passo_ms is not None
-                            else int((time.monotonic() - origem) * 1000))
-                leitura = leitura_simulada(infiltrometro, ensaio_id, seq, tempo_ms, gateway)
-                resposta = _enviar(cliente, base + "/medicoes", leitura)
-                print(f"[{gateway}] {infiltrometro} sequência {seq}: {resposta['resultado']}", flush=True)
-            if seq < quantidade:
-                time.sleep(intervalo)
-        for ensaio_id in ensaios.values():
-            cliente.post(f"{base}/ensaios/{ensaio_id}/encerrar", timeout=5).raise_for_status()
-        print(f"[{gateway}] ensaios encerrados: {url.rstrip('/')}/painel#infiltrometros", flush=True)
-        return ensaios
+    with HttpTransport(url, session=cliente) as transporte:
+        gateway_simulado = MockGateway(gateway, infiltrometros, transporte, reading_factory=leitura_simulada,
+                                       interval_s=intervalo, step_ms=passo_ms)
+        return gateway_simulado.run(quantidade, nome).sessions
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Enviar leituras sintéticas de infiltrômetros à API local.")
+def _ids_da_linha_de_comando(parser, args):
+    if args.total is not None:
+        try:
+            return default_device_ids(args.total)
+        except ValueError as erro:
+            parser.error(str(erro))
+    if args.infiltrometros:
+        invalidos = [i for i in args.infiltrometros if not is_valid_device_id(i)]
+        if invalidos:
+            parser.error("IDs inválidos: " + ", ".join(invalidos))
+        return tuple(dict.fromkeys(args.infiltrometros))
+    try:
+        return selecionar_equipamentos(args.equipamentos, INFILTROMETROS)
+    except SelecaoInvalida as erro:
+        parser.error(str(erro))
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Simular uma ESP (gateway) enviando leituras sintéticas de infiltrômetros à API local. "
+                    "Os dados são simulados e os ensaios ficam marcados com origem 'simulado'.")
     parser.add_argument("--url", default="http://127.0.0.1:5000")
-    parser.add_argument("--quantidade", type=int, default=5)
-    parser.add_argument("--intervalo", type=float, default=1, help="Pausa entre envios em segundos.")
+    parser.add_argument("--quantidade", type=int, default=5, help="Leituras por infiltrômetro.")
+    parser.add_argument("--intervalo", type=float, default=1, help="Pausa entre rodadas em segundos.")
+    parser.add_argument("--passo-ms", type=int, default=None,
+                        help="Fixa tempo_ms em (sequência - 1) x passo, em vez de medir o relógio.")
+    parser.add_argument("--seed", type=int, default=0, help="Semente das séries dos IDs além de INF-01..INF-04.")
     escolha = parser.add_mutually_exclusive_group()
     escolha.add_argument("--equipamentos", default="todos",
-                         help=f"Quantos equipamentos participam do ensaio: 1 a {len(INFILTROMETROS)} "
+                         help=f"Quantos dos IDs conhecidos participam: 1 a {len(INFILTROMETROS)} "
                               f"ou 'todos' (padrão). Usa os primeiros IDs: {', '.join(INFILTROMETROS)}.")
-    escolha.add_argument("--infiltrometros", nargs="+", choices=INFILTROMETROS,
-                         help="IDs simulados escolhidos um a um, no lugar de --equipamentos.")
+    escolha.add_argument("--total", type=int, default=None,
+                         help="Gera N infiltrômetros INF-01, INF-02, ... (sem limite fixo).")
+    escolha.add_argument("--infiltrometros", nargs="+", help="IDs escolhidos um a um.")
     envio = parser.add_mutually_exclusive_group()
     envio.add_argument("--gateway", default=GATEWAYS[0],
                        help=f"ID da ESP que repassa as leituras de todos os infiltrômetros (padrão: {GATEWAYS[0]}).")
     envio.add_argument("--sem-gateway", action="store_true",
-                       help="Cada infiltrômetro envia por conta própria, ao mesmo tempo (modo antigo).")
+                       help="OBSOLETO: cada infiltrômetro envia por conta própria (modo antigo, com nivel_mm).")
     args = parser.parse_args()
     if args.quantidade < 1 or not math.isfinite(args.intervalo) or args.intervalo < 0:
         parser.error("Use quantidade positiva e intervalo finito não negativo.")
-    if args.infiltrometros:
-        selecionados = tuple(dict.fromkeys(args.infiltrometros))
-    else:
-        try:
-            selecionados = selecionar_equipamentos(args.equipamentos, INFILTROMETROS)
-        except SelecaoInvalida as erro:
-            parser.error(str(erro))
+    if args.passo_ms is not None and args.passo_ms < 0:
+        parser.error("Use passo-ms não negativo.")
+    selecionados = _ids_da_linha_de_comando(parser, args)
+    configure_logging()
     try:
         if args.sem_gateway:
-            simular_varios(args.url, args.quantidade, args.intervalo, selecionados)
-        else:
-            simular_gateway(args.url, args.quantidade, args.intervalo, selecionados, args.gateway)
-    except requests.RequestException as erro:
+            if not set(selecionados) <= set(SERIES):
+                parser.error("O modo --sem-gateway só aceita " + ", ".join(INFILTROMETROS) + ".")
+            simular_varios(args.url, args.quantidade, args.intervalo, selecionados, passo_ms=args.passo_ms)
+            return
+        try:
+            gateway_simulado = None
+            with HttpTransport(args.url) as transporte:
+                gateway_simulado = MockGateway(args.gateway, selecionados, transporte,
+                                               reading_factory=SyntheticSeries(args.seed).reading,
+                                               interval_s=args.intervalo, step_ms=args.passo_ms)
+                resultado = gateway_simulado.run(args.quantidade)
+        except ValueError as erro:
+            if gateway_simulado is None:
+                parser.error(str(erro))
+            raise
+        for infiltrometro, contagem in resultado.results.items():
+            print(f"{infiltrometro}: ensaio {resultado.sessions[infiltrometro]} {dict(contagem)}", flush=True)
+        print(f"Painel: {args.url.rstrip('/')}/painel#infiltrometros", flush=True)
+    except (InfiltroError, requests.RequestException) as erro:
         parser.exit(1, f"Falha na comunicação com {args.url}: {erro}\n")
+
+
+if __name__ == "__main__":
+    main()

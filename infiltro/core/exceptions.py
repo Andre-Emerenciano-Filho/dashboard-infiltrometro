@@ -17,3 +17,7 @@ class ValidationError(InfiltroError):
     def __init__(self, message: str, context: dict[str, Any] | None = None):
         super().__init__(message)
         self.context = context or {}
+
+
+class ConflictError(InfiltroError):
+    """Operação incompatível com o estado atual, como um segundo ensaio ativo (HTTP 409)."""

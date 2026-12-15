@@ -1,15 +1,14 @@
 """Páginas do painel (HTML), formulários e download do CSV bruto. URLs inalteradas."""
 
 from io import BytesIO
-from threading import Thread
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, send_file, url_for
 
-from armazenamento import COLUNAS, Conflito
 from infiltro.modules.dashboard.runtime import runtime
-from infiltro.modules.dashboard.simulation import ClienteInterno, simular_em_segundo_plano
+from infiltro.modules.dashboard.simulation import panel_gateway
+from infiltro.modules.devices.device_manager import UnknownDeviceError, parse_device_ids
+from infiltro.modules.gateway.simulation_runner import SimulationLimitError
 from selecao import SelecaoInvalida, intervalo_de_envio, selecionar_equipamentos, selecionar_gateway
-from simulador import simular_gateway
 
 bp = Blueprint("pages", __name__)
 
@@ -25,25 +24,35 @@ def painel(identificador=None):
     rt = runtime()
     dados, ajustes = rt.storage, rt.settings
     ensaio = dados.consultar(identificador) if identificador else None
+    painel_geral = ensaio is None
     return render_template("painel.jinja", ensaio=ensaio, infiltrometros=list(ajustes.devices),
                            leituras_permitidas=ajustes.allowed_readings,
                            minimo_equipamentos=ajustes.minimum_devices,
                            gateways=list(ajustes.gateways),
                            historico=dados.historico() if ensaio is None else [],
-                           unidades=dados.infiltrometros(list(ajustes.devices)) if ensaio is None else [],
-                           resumo_gateways=dados.gateways(list(ajustes.gateways)) if ensaio is None else [])
+                           unidades=[d.to_summary() for d in rt.devices.list_devices()] if painel_geral else [],
+                           resumo_gateways=rt.devices.list_gateways() if painel_geral else [])
 
 
 def unidade_ou_404(infiltrometro):
-    """Infiltrômetro conhecido do simulador ou com dados gravados; senão 404."""
-    rt = runtime()
+    """Infiltrômetro configurado ou com ensaios gravados (registro automático); senão 404."""
+    devices = runtime().devices
     try:
-        unidade = rt.storage.infiltrometro(infiltrometro)
-    except FileNotFoundError:
+        device = devices.device(infiltrometro)
+    except UnknownDeviceError:
         abort(404)
-    if not unidade["lista_ensaios"] and infiltrometro not in rt.settings.devices:
+    if not devices.is_registered(device):
         abort(404)
-    return unidade
+    return {**device.to_summary(), "lista_ensaios": list(device.sessions)}
+
+
+def equipamentos_do_formulario(disponiveis):
+    """IDs informados no campo ``infiltrometros``; sem eles, a quantidade escolhida da lista configurada."""
+    informados = parse_device_ids(request.form.get("infiltrometros"))
+    if informados:
+        return informados
+    # Sem o campo (formulário antigo), vale um equipamento, como antes.
+    return selecionar_equipamentos(request.form.get("equipamentos", "1"), list(disponiveis))
 
 
 @bp.get("/painel/infiltrometros/<infiltrometro>")
@@ -60,7 +69,7 @@ def painel_infiltrometro(infiltrometro):
         escolhido = (unidade["ensaio_ativo"] or {}).get("id") or (lista[0]["id"] if lista else None)
     ensaio = dados.consultar(escolhido) if escolhido else None
     return render_template("infiltrometro.jinja", unidade=unidade, ensaio=ensaio,
-                           unidades=dados.infiltrometros(list(runtime().settings.devices)))
+                           unidades=[d.to_summary() for d in runtime().devices.list_devices()])
 
 
 @bp.post("/painel/simular")
@@ -75,8 +84,7 @@ def gerar_simulacao():
     if quantidade not in rt.settings.allowed_readings:
         return {"erro": "Escolha 5, 10 ou 20 leituras."}, 400
     try:
-        # Sem o campo (formulário antigo), vale um equipamento, como antes.
-        equipamentos = selecionar_equipamentos(request.form.get("equipamentos", "1"), list(rt.settings.devices))
+        equipamentos = equipamentos_do_formulario(rt.settings.devices)
         intervalo = intervalo_de_envio(request.form.get("envio"))
         gateway = selecionar_gateway(request.form.get("gateway"), list(rt.settings.gateways))
     except SelecaoInvalida as erro:
@@ -84,15 +92,20 @@ def gerar_simulacao():
     plural = "s" if len(equipamentos) > 1 else ""
     nome = f"Simulação de teste · {len(equipamentos)} equipamento{plural} via {gateway} · {quantidade} leituras"
     app = current_app._get_current_object()
+    # Recusa (409) antes de enviar: ensaio ativo ou campanha de equipamento no mesmo gateway.
+    rt.experiments.ensure_can_start(equipamentos, "simulado", gateway)
     if intervalo:
         # Tempo real: as leituras continuam chegando com o navegador fechado.
-        tarefa = Thread(target=simular_em_segundo_plano,
-                        args=(app, quantidade, intervalo, equipamentos, gateway, nome),
-                        daemon=True, name="simulacao-painel")
-        tarefa.start()
-        rt.simulations.append(tarefa)
+        def trabalho(parar):
+            gateway_simulado = panel_gateway(app, equipamentos, gateway, intervalo, sleep=parar.wait)
+            gateway_simulado.run(quantidade, nome, stop=parar)
+
+        try:
+            rt.simulation_runner.start(gateway, trabalho)
+        except SimulationLimitError as erro:
+            return {"erro": str(erro)}, 409
         return redirect(url_for("pages.painel") + "#infiltrometros", code=303)
-    ensaios = simular_gateway("", quantidade, 0, equipamentos, gateway, nome, ClienteInterno(app), passo_ms=1000)
+    ensaios = panel_gateway(app, equipamentos, gateway, 0, step_ms=1000).run(quantidade, nome).sessions
     if len(equipamentos) == 1:
         return redirect(url_for("pages.painel", identificador=ensaios[equipamentos[0]]), code=303)
     return redirect(url_for("pages.painel") + "#infiltrometros", code=303)
@@ -106,22 +119,17 @@ def iniciar_com_equipamento():
     ``ensaio_id`` de cada um em GET /api/gateways/<gateway_id>.
     """
     rt = runtime()
-    dados = rt.storage
     nome = (request.form.get("nome") or "").strip()
     if not 1 <= len(nome) <= 80 or not nome.isprintable():
         return {"erro": "Use um nome de 1 a 80 caracteres em uma linha."}, 400
     try:
-        equipamentos = selecionar_equipamentos(request.form.get("equipamentos", "1"), list(rt.settings.devices))
+        equipamentos = equipamentos_do_formulario(rt.settings.devices)
         gateway = selecionar_gateway(request.form.get("gateway"), list(rt.settings.gateways))
     except SelecaoInvalida as erro:
         return {"erro": str(erro)}, 400
-    ocupados = [u["infiltrometro_id"] for u in dados.infiltrometros(equipamentos)
-                if u["infiltrometro_id"] in equipamentos and u["ensaio_ativo"]]
-    if ocupados:
-        # Dois ensaios ativos no mesmo infiltrômetro deixariam a ESP sem saber qual usar.
-        raise Conflito("Encerre antes o ensaio ativo de " + ", ".join(ocupados) + ".")
-    criados = {i: dados.criar(COLUNAS, nome, infiltrometro=i, origem="equipamento", gateway=gateway)
-               for i in equipamentos}
+    # Um ensaio ativo por infiltrômetro e uma campanha ativa por gateway (ExperimentManager).
+    _campanha, criados = rt.experiments.start_sessions(equipamentos, name=nome, origin="equipamento",
+                                                       gateway_id=gateway, created_by="painel")
     if len(criados) == 1:
         return redirect(url_for("pages.painel", identificador=criados[equipamentos[0]]), code=303)
     return redirect(url_for("pages.painel") + "#controle", code=303)
