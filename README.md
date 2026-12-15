@@ -20,6 +20,7 @@ O **Dashboard de Infiltrômetros** é um painel web em português para acompanha
 - [Procedimento de Testes e Validação](#-procedimento-de-testes-e-validação)
 - [Integridade dos Dados e Segurança](#-integridade-dos-dados-e-segurança)
 - [Diagnóstico de Falhas (Troubleshooting)](#-diagnóstico-de-falhas-troubleshooting)
+- [Arquitetura Proposta (em avaliação)](#️-arquitetura-proposta-em-avaliação)
 - [Pendências](#-pendências)
 
 ---
@@ -106,9 +107,19 @@ A lista completa e fixada está em [requirements.txt](requirements.txt). Os grá
 ```
 dashboard-infiltrometro/
 ├── README.md
-├── requirements.txt
-├── Plano_Infiltrometros.xlsx      # planilha usada como checklist
-├── app.py                         # rotas Flask (painel e API)
+├── requirements.txt               # dependências de execução (fixadas)
+├── requirements-dev.txt           # + ferramentas de desenvolvimento (Ruff)
+├── pyproject.toml                 # configuração do pytest e do Ruff (sem dependências)
+├── .editorconfig
+├── Plano_Infiltrometros.xlsx      # acompanhamento por etapas A01–A15 (espelha docs/PLANO_ATIVIDADES.md)
+├── app.py                         # fachada compatível: expõe app, dados e simulacoes
+├── infiltro/                      # pacote da aplicação (migração incremental)
+│   ├── main.py                    # create_app: composition root Flask
+│   ├── config.py                  # Settings e configuração do logging
+│   ├── core/                      # Measurement, identificadores e exceções (sem Flask)
+│   └── modules/
+│       ├── distribution/          # GatewayReceiver: validação estrutural dos payloads
+│       └── dashboard/             # rotas (páginas e API v0), erros e simulação do painel
 ├── armazenamento.py               # validação, CSV, metadados, online/offline
 ├── selecao.py                     # seleção de equipamentos e gateway (match/case)
 ├── simulador.py                   # infiltrômetros e ESP simulados
@@ -122,7 +133,8 @@ dashboard-infiltrometro/
 │   ├── index.html
 │   ├── templates/                 # painel, página por infiltrômetro e parciais
 │   └── assets/                    # CSS, tema escuro e scripts (gráficos SVG)
-├── tests/                         # testes automatizados (pytest)
+├── tests/                         # testes automatizados (pytest); tests/infiltro/ para o pacote
+├── docs/                          # arquitetura, ADRs, UML, plano e validações
 └── dados/                         # gerada em uso; fora do Git
     └── <infiltrometro_id>/
         ├── <ensaio_id>.csv        # dados brutos
@@ -138,13 +150,20 @@ dashboard-infiltrometro/
 
 | Arquivo | Responsabilidade |
 | :--- | :--- |
-| [app.py](app.py) | Rotas do painel (`/painel`, página por infiltrômetro, simulação, controle de ensaios, download de CSV) e da API (`/api/...`) |
+| [app.py](app.py) | Fachada de compatibilidade: cria a aplicação com `create_app` e expõe `app`, `dados` (substituível), `simulacoes`, `INFILTROMETROS`, `GATEWAYS` e `LEITURAS_PERMITIDAS` |
+| [infiltro/main.py](infiltro/main.py) | `create_app`: monta Flask, registra os blueprints e os tratadores de erro e recebe o armazenamento por injeção |
+| [infiltro/config.py](infiltro/config.py) | `Settings` (equipamentos e gateways conhecidos, leituras permitidas, pastas web) e `configure_logging` |
+| [infiltro/core/](infiltro/core/) | `Measurement` (medição imutável: três grandezas e metadados), formatos de ID e exceções do domínio. Sem Flask e sem I/O |
+| [infiltro/modules/distribution/gateway_receiver.py](infiltro/modules/distribution/gateway_receiver.py) | `GatewayReceiver`: validação estrutural centralizada dos payloads de ensaio e de medição |
+| [infiltro/modules/dashboard/](infiltro/modules/dashboard/) | `pages.py` (painel, página por infiltrômetro, simulação, controle de ensaios, download de CSV), `api.py` (API v0 `/api/...`), `errors.py` (404/409 e 500 em JSON na API), `simulation.py` (simulação disparada pelo painel) e `runtime.py` (dependências por aplicação) |
 | [armazenamento.py](armazenamento.py) | Classe `EnsaiosCSV`: valida leituras, grava CSV com `fsync`, detecta duplicatas e lacunas, calcula online/offline |
 | [selecao.py](selecao.py) | Seleção da quantidade de equipamentos, do gateway e do modo de envio com `match`/`case` |
 | [simulador.py](simulador.py) | Gera as séries e envia pela API, com ou sem gateway |
 | [iniciar_painel.py](iniciar_painel.py) | Inicia o servidor (`--rede`, `--porta`) e mostra os endereços da máquina |
 | [web/templates/](web/templates/) | `painel.jinja`, `infiltrometro.jinja`, `_unidades.jinja`, `_gateways.jinja` e `_selecao.jinja` (seletor de gateway e quantidade, compartilhado pela simulação e pelo controle de ensaios) |
 | [web/assets/](web/assets/) | `painel.css`, `tema.js` (modo escuro), `painel.js` e `infiltrometro.js` (gráficos em SVG e atualização via `fetch()`) |
+
+> A organização segue a [arquitetura proposta](docs/architecture.md) (ADR-0001 e ADR-0012). Na A03 a camada HTTP foi movida para `infiltro/`, sem mudança de URL, contrato ou comportamento. Na A04 a validação dos payloads foi centralizada no `GatewayReceiver`, com o modelo `Measurement`. `armazenamento.py`, `selecao.py` e `simulador.py` continuam na raiz e migram nas próximas etapas.
 
 > ⚠️ **Um servidor por pasta de dados.** Dentro de um único processo Flask, um bloqueio coordena as gravações e encerramentos simultâneos. Dois servidores apontando para a mesma pasta `dados/` não são coordenados entre si.
 
@@ -270,7 +289,7 @@ Os valores são uma hipótese do simulador, ajustável em `FATOR_LIMITE`, `LIMIT
 
 ## 📡 Protocolo de Comunicação (API v0)
 
-> ⚠️ **Contrato provisório (`v0-provisorio`).** Formato, unidades e frequência definitivos serão alinhados com Anthony antes da coleta física.
+> ⚠️ **Contrato provisório (`v0-provisorio`).** Formato, unidades e frequência definitivos serão alinhados com Anthony antes da coleta física. O dicionário de dados completo, com regras de validação, respostas de erro e compatibilidade, está em [docs/data_contract.md](docs/data_contract.md).
 
 Use o mesmo endereço e porta do painel, sem `/painel`. O simulador usa exatamente estas rotas, as mesmas previstas para a ESP32.
 
@@ -298,8 +317,7 @@ Enviar com o cabeçalho HTTP `Content-Type: application/json`:
   "sequencia": 2,
   "tempo_ms": 1008,
   "pressao_ar_kpa": 101.28,
-  "pressao_coluna_agua_kpa": 0.975,
-  "nivel_mm": 99.5
+  "pressao_coluna_agua_kpa": 0.975
 }
 ```
 
@@ -311,10 +329,10 @@ Enviar com o cabeçalho HTTP `Content-Type: application/json`:
 | `tempo_ms` | inteiro ≥ 0 | Milissegundos desde o início da coleta, no relógio do equipamento |
 | `pressao_ar_kpa` | número finito | Pressão do ar no recipiente, em kPa. Referência **a confirmar** |
 | `pressao_coluna_agua_kpa` | número finito | Pressão da coluna d’água, em kPa. Referência **a confirmar** |
-| `nivel_mm` | número ≥ 0 ou ausente/`null` | Opcional. Nível de água em mm, hoje só gerado pelo simulador |
+| `nivel_mm` | número ≥ 0 ou ausente/`null` | **Legado**, opcional. Aceito e gravado por compatibilidade, mas fora das novas coletas (ver [contrato](docs/data_contract.md#4-nivel_mm-e-compatibilidade-adr-0009)) |
 | `gateway_id` | texto ou ausente | Opcional e **provisório**. ID da ESP que repassou a leitura. Se vier, deve ser o gateway do ensaio; senão a leitura é recusada com `409` |
 
-No JSON, use ponto decimal. Campos extras ou faltando são recusados. A resposta traz `recebido_em` (horário registrado pelo servidor) e `sequencias_ausentes`, a quantidade de sequências que faltam entre 1 e a maior recebida.
+No JSON, use ponto decimal. Campos extras ou faltando são recusados com `400` e uma mensagem do motivo, registrada também no log do servidor. A resposta traz `recebido_em` (horário registrado pelo servidor) e `sequencias_ausentes`, a quantidade de sequências que faltam entre 1 e a maior recebida.
 
 ### Arquivo CSV
 
@@ -350,6 +368,24 @@ No JSON, use ponto decimal. Campos extras ou faltando são recusados. A resposta
 ./testar.sh
 ```
 
+Desde a A03, `pytest` também funciona diretamente a partir da raiz (configuração em `pyproject.toml`):
+
+```bash
+.venv/bin/pytest -q
+```
+
+Para a análise estática, instale as ferramentas de desenvolvimento uma vez e rode o Ruff:
+
+```bash
+.venv/bin/python -m pip install -r requirements-dev.txt
+```
+
+```bash
+.venv/bin/ruff check .
+```
+
+O Ruff aponta uma ocorrência anterior à A03, mantida por decisão do responsável para a A08: `armazenamento.py` B905.
+
 | Arquivo | O que verifica |
 | :--- | :--- |
 | [tests/test_dia1.py](tests/test_dia1.py) | Servidor no ar e gravação incremental do CSV por ensaio |
@@ -358,8 +394,12 @@ No JSON, use ponto decimal. Campos extras ou faltando são recusados. A resposta
 | [tests/test_infiltrometros.py](tests/test_infiltrometros.py) | Página por infiltrômetro, separação dos dados, online/offline e CSV de 2.000 linhas |
 | [tests/test_selecao_equipamentos.py](tests/test_selecao_equipamentos.py) | Seleção de 1 a 4 equipamentos com `match`/`case`, envio em tempo real e simulador de linha de comando |
 | [tests/test_gateway.py](tests/test_gateway.py) | Gateway único, vínculo gateway × ensaio, controle de ensaios, encerramento em lote e online/offline da ESP |
+| [tests/core/test_measurement.py](tests/core/test_measurement.py) | `Measurement` imutável, preservação exata dos valores, invariantes estruturais, ausência de limites científicos e identificadores |
+| [tests/distribution/test_gateway_receiver.py](tests/distribution/test_gateway_receiver.py) | Payloads válidos e inválidos (campos, tipos, NaN/inf, IDs, tempo, sequência), `nivel_mm` legado e pedido de ensaio |
+| [tests/infiltro/test_api_contract_v0.py](tests/infiltro/test_api_contract_v0.py) | Mensagens de erro v0 preservadas, log das recusas, valores gravados sem transformação, `nivel_mm` legado, duplicata e conflito |
+| [tests/infiltro/test_app_factory.py](tests/infiltro/test_app_factory.py) | `create_app` com armazenamento injetado e apps isolados, erro 500 em JSON na API e HTML nas páginas, fachada `app.py` e ausência de imports circulares |
 
-Resultado atual no Linux (Python 3.12): **`55 passed`**.
+Resultado atual no Linux (Python 3.12.3, 15/12/2026): **`136 passed`** (os 55 originais, 7 da A03 e 74 da A04).
 
 ### Simulador de linha de comando
 
@@ -431,6 +471,34 @@ O painel implementa as seguintes proteções:
 | Erro de `venv` ao preparar | Pacote `python3-venv` ausente | `sudo apt install python3 python3-venv` |
 | Infiltrômetro aparece Offline durante o envio | Intervalo entre leituras maior que o limite calculado | Confira a frequência de envio e, se preciso, ajuste `FATOR_LIMITE`/`LIMITE_MINIMO_S` |
 | Leitura recusada com `409` | Vínculo inválido ou ensaio encerrado | Leia o campo `erro` da resposta e veja a tabela em [Reenvios, Duplicatas e Lacunas](#-reenvios-duplicatas-e-lacunas) |
+
+---
+
+## 🏗️ Arquitetura Proposta (em avaliação)
+
+> ⚠️ **Esta seção descreve a arquitetura alvo, implementada por etapas.** A arquitetura foi aprovada em 15/12/2026. Até agora foram executadas a A03 (pacote `infiltro/`, factory, configuração, logging e ferramentas; [relatório](docs/validation/A03_RELATORIO_ESTRUTURA.md)) e a A04 (modelo `Measurement`, validação centralizada e [contrato de dados](docs/data_contract.md); [relatório](docs/validation/A04_RELATORIO_CONTRATO.md)). Campanhas, CSV geral, exportações simplificadas e as demais funcionalidades abaixo **ainda não existem**. O comportamento descrito nas seções anteriores continua sendo o do software em uso.
+
+A auditoria do código atual (atividade A01) e o desenho da arquitetura alvo (atividade A02) estão documentados em `docs/`:
+
+| Documento | Conteúdo | Situação |
+|---|---|---|
+| [Relatório de auditoria A01](docs/validation/A01_RELATORIO_AUDITORIA.md) | Estado atual, 55 testes aprovados como linha de base, problemas P-01 a P-17 e mapa de regressão R01–R20 | Aprovado (15/12/2026) |
+| [Arquitetura proposta](docs/architecture.md) | Monólito modular por funcionalidade, estrutura de diretórios, responsabilidades e dependências dos módulos, fluxos, mapeamentos e estratégia de migração em etapas | Aprovada (15/12/2026); em implementação desde a A03 |
+| [Contrato de dados](docs/data_contract.md) | Dicionário de dados v0, validação, respostas de erro, preservação de valores e compatibilidade com `nivel_mm` | Em uso (A04) |
+| [Registros de decisão (ADR)](docs/adr/README.md) | 12 decisões: gateway único e fonte simulada, campanhas e ensaios, CSV individual como fonte única com consolidação do CSV geral, formatos de exportação, registro dinâmico de infiltrômetros, um ensaio ativo por infiltrômetro, recuperação de CSV incompleto, compatibilidade com dados legados e `nivel_mm`, erros e logging, fronteira de rede e refatoração incremental | Aprovadas (15/12/2026) |
+| [Diagramas UML](docs/uml/README.md) | Casos de uso e sequência em PlantUML (arquitetura alvo) | Aprovados (15/12/2026) |
+| [Relatório da A02](docs/validation/A02_RELATORIO_ARQUITETURA.md) | Entregas, critérios de aceite, verificações e limitações da atividade | Aprovado (15/12/2026) |
+
+Em resumo, a proposta:
+
+- mantém a API v0 e as URLs atuais, acrescentando rotas novas apenas de forma aditiva;
+- introduz o conceito de **campanha**, que agrupa os ensaios de vários infiltrômetros sem mover nem regravar os CSVs existentes;
+- gera o **CSV geral** da campanha sob demanda, a partir dos CSVs individuais, sem dupla gravação;
+- oferece exportações simplificadas (`tempo_ms`, `pressao_ar_kpa`, `pressao_coluna_agua_kpa`, e `infiltrometro_id` no geral), preservando o download bruto;
+- remove o limite prático de quatro infiltrômetros do painel e do simulador;
+- retira `nivel_mm` das novas coletas e visualizações, sem apagar o histórico.
+
+Nomes de colunas, unidades e referências de pressão continuam **provisórios** até a definição do hardware.
 
 ---
 
