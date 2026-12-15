@@ -1,0 +1,20 @@
+# Registros de decisões arquiteturais (ADR)
+
+Formato: contexto, alternativas, decisão proposta, justificativa, consequências, riscos, testes necessários e status. Os ADRs foram redigidos na A02 e **aprovados pelo responsável em 15/12/2026**, com o ajuste de ordem do CSV geral no ADR-0005; o status de cada um indica a etapa de implementação. Um ADR aprovado só muda por um novo ADR que o substitua.
+
+| ADR | Título | Status | Etapas afetadas |
+|---|---|---|---|
+| [0001](0001-monolito-modular-por-funcionalidade.md) | Monólito modular organizado por funcionalidade | Aprovada | A03–A13 |
+| [0002](0002-gateway-centralizado-e-fonte-simulada.md) | Gateway centralizado e fonte simulada | Aprovada | A05, A09 |
+| [0003](0003-campanhas-e-ensaios.md) | Campanhas e ensaios | Aprovada | A07, A10 |
+| [0004](0004-fonte-persistente-unica-e-consolidacao.md) | Fonte persistente única e consolidação CSV | Aprovada | A08, A10 |
+| [0005](0005-formatos-de-armazenamento-e-exportacao.md) | Formatos de armazenamento e exportação | Aprovada | A04, A10, A11 |
+| [0006](0006-registro-dinamico-de-infiltrometros.md) | Registro dinâmico de infiltrômetros | Aprovada | A05, A06 |
+| [0007](0007-um-ensaio-ativo-por-infiltrometro.md) | Um ensaio ativo por infiltrômetro | Aprovada | A07 |
+| [0008](0008-recuperacao-de-csv-incompleto.md) | Recuperação de arquivos CSV incompletos | Aprovada | A08, A14 |
+| [0009](0009-compatibilidade-com-dados-legados.md) | Compatibilidade com dados legados e `nivel_mm` | Aprovada | A04, A08, A13 |
+| [0010](0010-tratamento-de-erros-e-logging.md) | Tratamento de erros e logging | Aprovada | A03, A09 |
+| [0011](0011-fronteira-de-rede-e-offline.md) | Fronteira de rede e funcionamento offline | Aprovada | A03, A14 |
+| [0012](0012-refatoracao-incremental.md) | Estratégia de refatoração incremental | Aprovada | A03–A15 |
+
+Referências comuns: [`../architecture.md`](../architecture.md), [`../validation/A01_RELATORIO_AUDITORIA.md`](../validation/A01_RELATORIO_AUDITORIA.md) (problemas P-xx, mapa R01–R20, sondagens Pxx).

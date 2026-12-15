@@ -1,0 +1,119 @@
+' Diagrama de sequência — proj_infiltro
+' Status: ARQUITETURA PROPOSTA (A02, 15/12/2026), não implementada.
+' Fontes: docs/architecture.md §6 e ADRs 0002–0010.
+@startuml sequence
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+autonumber
+
+title Sequência — campanha, ingestão e downloads (arquitetura proposta, A02)
+
+actor "Operador" as Op
+participant "Dashboard\n(navegador)" as UI
+participant "ESP32 principal /\nMockGateway" as GW
+box "Servidor Flask (infiltro)" #F5F5F5
+  participant "dashboard\n(rotas HTTP)" as Routes
+  participant "ExperimentManager" as EM
+  participant "GatewayReceiver" as GR
+  participant "DataRouter" as DR
+  participant "MeasurementRepository" as Repo
+  participant "CSVExporter" as Exp
+end box
+database "dados/\n<infiltrometro>/<ensaio>.csv" as FS
+
+== Início da campanha ==
+Op -> UI : iniciar campanha (gateway, infiltrômetros)
+UI -> Routes : POST /painel/campanhas
+Routes -> EM : start_campaign(gateway_id, device_ids)
+loop para cada infiltrômetro
+  EM -> EM : validar ID e ensaio ativo único
+  alt já existe ensaio ativo
+    EM --> Routes : ConflictError
+    Routes --> UI : 409 conflito
+  else ID válido
+    EM -> FS : criar <ensaio>.csv + .json (campanha_id)
+  end
+end
+EM --> Routes : campanha e ensaios ativos
+Routes --> UI : página da campanha
+
+== Coleta (independe do navegador) ==
+GW -> Routes : GET /api/gateways/<id>
+Routes -> EM : active_sessions(gateway_id)
+Routes --> GW : 200 ensaios_ativos
+loop leituras intercaladas de N infiltrômetros
+  GW -> Routes : POST /api/medicoes (JSON)
+  Routes -> GR : receive(payload)
+  GR -> GR : validação estrutural\n(tipos, NaN/inf, IDs)
+  alt payload inválido
+    GR --> Routes : ValidationError
+    Routes --> GW : 400 payload_invalido (log WARNING)
+  else payload válido
+    GR -> DR : route(Measurement)
+    DR -> EM : resolver ensaio (infiltrômetro, campanha, gateway)
+    alt ensaio inexistente, encerrado ou vínculo incompatível
+      DR --> Routes : NotFoundError / ConflictError
+      Routes --> GW : 404 / 409
+    else ensaio ativo
+      DR -> Repo : write(session, measurement)
+      activate Repo
+      Repo -> Repo : lock do ensaio;\nrecuperar cauda na 1ª abertura (ADR-0008)
+      alt ensaio requer intervenção
+        Repo --> Routes : SessionIntegrityError
+        Routes --> GW : 409 ensaio_requer_intervencao
+      else sequência já gravada com mesmos valores
+        Repo --> Routes : duplicada
+        Routes --> GW : 200 duplicada (sem nova linha)
+      else sequência já gravada com outros valores
+        Repo --> Routes : ConflictError
+        Routes --> GW : 409 conflito
+      else nova sequência
+        Repo -> FS : append linha + flush + fsync
+        alt falha de I/O
+          Repo --> Routes : StorageError
+          Routes --> GW : 503 falha_de_armazenamento\n(reenvio seguro)
+        else gravação durável
+          Repo --> Routes : gravada (lacunas registradas)
+          Routes --> GW : 201 gravada (ACK)
+        end
+      end
+      deactivate Repo
+    end
+  end
+end
+
+== Visualização geral e individual ==
+UI -> Routes : GET /api/campanhas/<id> (polling)
+Routes -> Repo : resumos (cache por tamanho/mtime)
+Routes --> UI : estado de cada infiltrômetro
+UI -> Routes : GET /api/ensaios/<id>/medicoes
+Routes --> UI : medições (sem nivel_mm nas visões novas)
+
+== Downloads durante a coleta ==
+Op -> UI : baixar CSV geral
+UI -> Routes : GET /api/campanhas/<id>/csv
+Routes -> Exp : general_csv(campanha)
+Exp -> Repo : snapshot_many(ensaios)
+Repo -> Repo : locks em ordem de ensaio_id;\nregistrar committed_size; liberar
+Repo -> FS : ler cada arquivo até committed_size
+Repo --> Exp : snapshot consistente
+Exp -> Exp : projeção textual (sem conversão):\ninfiltrometro_id;tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa
+Exp --> Routes : CSV (UTF-8 BOM, ;, CRLF)
+Routes --> UI : arquivo campanha_<id>_geral.csv
+
+Op -> UI : baixar CSV individual
+UI -> Routes : GET /api/ensaios/<id>/csv?formato=simplificado
+Routes -> Exp : session_csv(ensaio, simplificado)
+Exp -> Repo : snapshot(ensaio)
+Exp --> Routes : tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa
+Routes --> UI : arquivo <infiltrometro>_<ensaio>_simplificado.csv
+
+== Encerramento ==
+Op -> UI : encerrar campanha
+UI -> Routes : POST /painel/campanhas/<id>/encerrar
+Routes -> EM : close_campaign(id)
+EM -> FS : marcar ensaios encerrados e campanha (escrita atômica)
+Routes --> UI : campanha encerrada
+GW -> Routes : POST /api/medicoes (ensaio encerrado)
+Routes --> GW : 409 conflito
+@enduml

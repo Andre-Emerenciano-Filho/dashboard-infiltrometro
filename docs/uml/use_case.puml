@@ -1,0 +1,98 @@
+' Diagrama de casos de uso — proj_infiltro
+' Status: ARQUITETURA PROPOSTA (A02, 15/12/2026), não implementada.
+' Fontes: docs/architecture.md e ADRs 0002–0011.
+@startuml use_case
+!pragma layout smetana
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+title Casos de uso — proj_infiltro (arquitetura proposta, A02)
+
+actor "Operador" as Operador
+actor "ESP32 principal\n(gateway)" as Gateway
+actor "Gateway simulado\n(MockGateway)" as Mock
+Mock -|> Gateway : especializa
+
+note bottom of Mock
+  Fase atual: somente dados simulados,
+  pela mesma API de ingestão (ADR-0002).
+  Infiltrômetros não se comunicam
+  diretamente com o servidor.
+end note
+
+rectangle "Servidor Flask no notebook Linux (offline, rede de campo)" {
+  package "Campanhas e ensaios" {
+    usecase "Iniciar campanha" as UC01
+    usecase "Encerrar campanha" as UC02
+    usecase "Iniciar ensaio\nde um infiltrômetro" as UC03
+    usecase "Encerrar ensaio" as UC04
+    usecase "Verificar ensaio ativo único\npor infiltrômetro" as UC05
+    usecase "Registrar infiltrômetro\nautomaticamente (ID válido)" as UC06
+    usecase "Iniciar simulação\n(N infiltrômetros)" as UC07
+  }
+
+  package "Ingestão" {
+    usecase "Enviar medição" as UC10
+    usecase "Identificar campanha,\nensaio e infiltrômetro" as UC11
+    usecase "Validar estrutura\ndo payload" as UC12
+    usecase "Deduplicar por sequência\n(reenvio idempotente)" as UC13
+    usecase "Persistir no CSV individual\n(fsync) e confirmar (ACK)" as UC14
+    usecase "Rejeitar com erro\n(400/404/409/415/503)" as UC15
+    usecase "Recuperar cauda incompleta\nou bloquear ensaio" as UC16
+    usecase "Consultar ensaios ativos\ndo gateway" as UC17
+  }
+
+  package "Visualização e exportação" {
+    usecase "Visualizar visão geral\n(todos os infiltrômetros)" as UC20
+    usecase "Visualizar visão individual" as UC21
+    usecase "Consultar histórico\n(inclui legado)" as UC22
+    usecase "Baixar CSV individual\n(simplificado)" as UC23
+    usecase "Baixar CSV geral\nda campanha" as UC24
+    usecase "Baixar CSV bruto\n(legado/diagnóstico)" as UC25
+    usecase "Obter snapshot consistente\n(consolidação no CSV geral)" as UC26
+  }
+}
+
+Operador --> UC01
+Operador --> UC02
+Operador --> UC03
+Operador --> UC04
+Operador --> UC07
+Operador --> UC20
+Operador --> UC21
+Operador --> UC22
+Operador --> UC23
+Operador --> UC24
+Operador --> UC25
+
+Gateway --> UC03
+Gateway --> UC10
+Gateway --> UC17
+
+UC03 ..> UC05 : <<include>>
+UC03 ..> UC06 : <<include>>
+UC02 ..> UC04 : <<include>>
+UC07 ..> UC01 : <<include>>
+
+UC10 ..> UC11 : <<include>>
+UC10 ..> UC12 : <<include>>
+UC10 ..> UC13 : <<include>>
+UC10 ..> UC14 : <<include>>
+UC15 ..> UC10 : <<extend>>\n[falha]
+UC16 ..> UC14 : <<extend>>\n[CSV sem linha final]
+
+UC24 ..> UC26 : <<include>>
+UC23 ..> UC26 : <<include>>
+
+note right of UC14
+  ACK (201 gravada / 200 duplicada)
+  somente após persistência durável.
+end note
+
+note right of UC24
+  Gerado sob demanda; não há
+  dupla gravação (ADR-0004).
+end note
+@enduml
