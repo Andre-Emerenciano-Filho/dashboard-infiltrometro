@@ -1,6 +1,6 @@
 # ADR-0007 — Um ensaio ativo por infiltrômetro
 
-- **Status:** Aprovada (15/12/2026): o segundo ensaio ativo retorna 409. Implementação na A07.
+- **Status:** Aprovada (15/12/2026): o segundo ensaio ativo retorna 409. Implementada na A07 (15/12/2026): API, painel e `MockGateway` passam pelo `ExperimentManager.start_sessions`, sob lock. A mensagem do `409` lista o `ensaio_id` ativo de cada infiltrômetro ocupado. A abertura de vários infiltrômetros é tudo ou nada. Estado herdado com dois ativos: nada é encerrado, há `WARNING` com os IDs e a abertura fica bloqueada. Pendente: sinalização visual desse estado no painel (A12).
 - **Relacionados:** ADR-0003; A01 P-05 (sondagem P07); plano A07
 
 ## Contexto

@@ -1,6 +1,11 @@
 # ADR-0006 — Registro dinâmico de infiltrômetros
 
-- **Status:** Aprovada (15/12/2026). Implementação na A06.
+- **Status:** Aprovada (15/12/2026). Implementada na A06 (15/12/2026), com as ressalvas abaixo.
+- **Ressalvas da implementação (A06):**
+  - O registro acontece ao abrir qualquer ensaio, como no contrato v0. Na A07 a abertura passou a ser feita pelo `ExperimentManager.start_sessions`, que cria o ensaio e, portanto, registra o infiltrômetro.
+  - A classe se chama `DeviceManager` (nome do plano e do roteiro da A06) e cumpre o papel de `DeviceRegistry` descrito acima. A lista configurada continua em `Settings.devices`.
+  - O painel aceita IDs explícitos no campo **Ou informe os IDs**, tanto na simulação quanto no controle de ensaios. Na simulação, IDs fora de `INF-01..04` usam `SyntheticSeries`, sem `nivel_mm`.
+  - Uma falha ao ler as últimas linhas de um ensaio deixa só aquele infiltrômetro offline, com `diagnostico` e log; metadados `.json` corrompidos continuam sendo tratados na A08 (ADR-0008).
 - **Relacionados:** ADR-0002, ADR-0003 e ADR-0007; A01 P-07; plano A05 e A06
 
 ## Contexto

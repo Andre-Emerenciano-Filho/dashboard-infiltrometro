@@ -1,6 +1,10 @@
 # ADR-0002 — Gateway centralizado e fonte simulada
 
-- **Status:** Aprovada (15/12/2026). Implementação na A05.
+- **Status:** Aprovada (15/12/2026). Implementada na A05 (15/12/2026), com as ressalvas abaixo.
+- **Ressalvas da implementação (A05):**
+  - `InProcessTransport` ainda usa o cliente WSGI do Flask para passar pela rota `POST /api/medicoes`; a chamada direta ao `GatewayReceiver`/`DataRouter` depende da A09.
+  - A simulação do painel usa as séries legadas, com `nivel_mm`, até o nível sair das visualizações (A12/A13, ADR-0009). A linha de comando já usa `SyntheticSeries`, sem nível.
+  - `--total N` foi acrescentado na linha de comando para N sem limite; `--equipamentos` mantém o intervalo de 1 a 4 dos IDs conhecidos, que um teste atual verifica.
 - **Relacionados:** ADR-0006; A01 P-07, P-15 e R13; plano A05 e A09
 
 ## Contexto

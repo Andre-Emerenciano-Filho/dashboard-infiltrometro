@@ -23,10 +23,10 @@ Estados: `[ ]` pendente, `[~]` em andamento, `[x]` concluído com evidência, `[
 | A01 | Auditoria e baseline | — | [x] aprovado pelo responsável em 15/12/2026 |
 | A02 | Arquitetura, UML e decisões | A01 | [x] aprovada pelo responsável em 15/12/2026, com decisões registradas nos ADRs |
 | A03 | Estrutura modular, ambiente e ferramentas | A02 | [x] aprovada pelo responsável em 15/12/2026 |
-| A04 | Contrato de dados e compatibilidade | A02, A03 | [~] critérios atendidos; aguardando revisão do responsável |
-| A05 | Gateway mockado único | A04 | [ ] |
-| A06 | Registro e identificação de equipamentos | A04 | [ ] |
-| A07 | Campanha e sessões de coleta | A06 | [ ] |
+| A04 | Contrato de dados e compatibilidade | A02, A03 | [x] aceita pelo responsável ao autorizar a continuidade em 15/12/2026 |
+| A05 | Gateway mockado único | A04 | [x] aceita pelo responsável em 15/12/2026 |
+| A06 | Registro e identificação de equipamentos | A04 | [x] aceita pelo responsável em 15/12/2026 |
+| A07 | Campanha e sessões de coleta | A06 | [~] critérios atendidos; aguardando revisão do responsável |
 | A08 | Persistência individual e histórico | A04, A07 | [ ] |
 | A09 | Recepção e distribuição | A05, A06, A07, A08 | [ ] |
 | A10 | Consolidação e CSV geral | A08, A09 | [ ] |
@@ -64,25 +64,25 @@ A12 e A13 podem avançar em paralelo após API estável; A05 e A06 também. Se u
 
 ### A04 — Contrato de dados e compatibilidade
 - [x] Modelar medição imutável, três grandezas e metadados, validar tipos e campos sem tratamento científico. Preservar `tempo_ms`, pressões e IDs do contrato existente como ponto de partida, com unidades/referências provisórias. Evidência: `infiltro/core/measurement.py`, `GatewayReceiver`, `docs/data_contract.md`.
-- [~] Retirar `nivel_mm` das novas coletas, não apagar dados legados; documentar migração/API versionada ou compatibilidade. Testar NaN/inf, campo ausente, ID malformado, tempo inválido, sequência e casos válidos. Evidência: testes feitos (`tests/core`, `tests/distribution`); compatibilidade v0 documentada; o simulador deixa de enviar `nivel_mm` na A05 (ADR-0009).
+- [x] Retirar `nivel_mm` das novas coletas, não apagar dados legados; documentar migração/API versionada ou compatibilidade. Testar NaN/inf, campo ausente, ID malformado, tempo inválido, sequência e casos válidos. Evidência: testes feitos (`tests/core`, `tests/distribution`); compatibilidade v0 documentada; desde a A05 o `MockGateway` não envia `nivel_mm`; a simulação do painel ainda o gera até a A12/A13 (ADR-0009).
 - **Aceite:** dicionário de dados e contrato versionado com exemplos, testes de entrada e compatibilidade; os valores de pressão não sofrem transformação.
 - **Skills:** TDD, code review, verification-before-completion, proj_infiltro-docs.
 
 ### A05 — Gateway mockado único
-- [ ] Encapsular simulador em `MockGateway` ou equivalente e contrato de fronteira substituível. Utilizar a mesma API HTTP da futura ESP; não permitir fontes independentes direto na dashboard.
-- [ ] Gerar N configurável, IDs distintos, relógio/intervalo configurável, dados intercalados e cenários determinísticos; manter simulação em lote e em tempo real se já existentes. Simular reenvio, desconexão e atraso para testes.
+- [x] Encapsular simulador em `MockGateway` ou equivalente e contrato de fronteira substituível. Utilizar a mesma API HTTP da futura ESP; não permitir fontes independentes direto na dashboard. Evidência: `infiltro/modules/gateway/` (`MockGateway`, `GatewayTransport`, `HttpTransport`, `InProcessTransport`); painel e linha de comando passam pelas rotas `/api`; `--sem-gateway` marcado obsoleto.
+- [x] Gerar N configurável, IDs distintos, relógio/intervalo configurável, dados intercalados e cenários determinísticos; manter simulação em lote e em tempo real se já existentes. Simular reenvio, desconexão e atraso para testes. Evidência: `SyntheticSeries` com semente, `--total N`, relógio e pausa injetáveis, `FaultScenario`, `SimulationRunner`; `tests/gateway/` (41 testes).
 - **Aceite:** 1, 2, 4 e 5+ instrumentos sem modificar código para cada um; payload conforme contrato; mock claramente identificado; nenhuma dependência de ESP real.
 - **Skills:** TDD, verification-before-completion, proj_infiltro-docs.
 
 ### A06 — Registro e identificação de equipamentos
-- [ ] Implementar/refatorar `Device` e `DeviceManager`, gerenciar IDs, vínculo com gateway único e estado de conexão. Separar ID do gateway do ID do infiltrômetro; tratar desconhecidos segundo política A02 (registro automático ou seleção validada).
-- [ ] Isolar estado e diagnóstico por dispositivo; garantir que um equipamento ausente não afete os outros.
+- [x] Implementar/refatorar `Device` e `DeviceManager`, gerenciar IDs, vínculo com gateway único e estado de conexão. Separar ID do gateway do ID do infiltrômetro; tratar desconhecidos segundo política A02 (registro automático ou seleção validada). Evidência: `infiltro/modules/devices/` (`Device`, `DeviceManager`, `connection_status`); registro automático ao abrir ensaio; IDs explícitos no painel; `tests/devices/`.
+- [x] Isolar estado e diagnóstico por dispositivo; garantir que um equipamento ausente não afete os outros. Evidência: falha de leitura de um ensaio deixa só aquele infiltrômetro offline, com `diagnostico` e log (`test_falha_de_leitura_fica_isolada…`, `test_arquivo_ilegivel…`, `test_queda_de_um_equipamento…`).
 - **Aceite:** IDs isolados, N dinâmico, sem mistura de instrumentos, logs contextualizados e testes.
 - **Skills:** TDD, systematic-debugging, verification-before-completion.
 
 ### A07 — Campanha e sessões de coleta
-- [ ] Modelar campanha geral e sessões por instrumento com associação explícita, início/encerramento e histórico; preservar os controles existentes até decisão aprovada. Definir comportamento de nova coleta, reinício, pacote tardio e troca de campanha.
-- [ ] Não assumir tempo sincronizado entre instrumentos; rejeitar ou registrar pacotes de sessão incorreta conforme contrato. Evitar sobrescrita de ensaios.
+- [x] Modelar campanha geral e sessões por instrumento com associação explícita, início/encerramento e histórico; preservar os controles existentes até decisão aprovada. Definir comportamento de nova coleta, reinício, pacote tardio e troca de campanha. Evidência: `infiltro/modules/experiment/` (`ExperimentManager`, `Campaign`, `Session`, `JsonCampaignStore`); painel, API e `MockGateway` abrem ensaios pelo gerente; `tests/experiment/`.
+- [x] Não assumir tempo sincronizado entre instrumentos; rejeitar ou registrar pacotes de sessão incorreta conforme contrato. Evitar sobrescrita de ensaios. Evidência: a campanha não usa `tempo_ms`; pacote de ensaio de outro infiltrômetro, de outro gateway ou de ensaio encerrado recebe `409` (`test_pacote_tardio_ou_de_sessao_errada_e_recusado`); ensaio legado verificado por hash (`test_ensaio_legado_sem_campanha…`).
 - **Aceite:** ciclo de vida testado, histórico preservado, gravações só em sessão válida; controles gerais/individuais documentados.
 - **Skills:** TDD, code review, proj_infiltro-docs.
 
@@ -236,6 +236,54 @@ Evidências (caminhos): docs/validation/A04_RELATORIO_CONTRATO.md
 Regressões / riscos / bloqueios: nenhuma regressão; lacunas de caracterização da A03 registradas no relatório
 README e documentação atualizados: contrato, estrutura, testes e status
 Próxima atividade desbloqueada: A05, somente após autorização expressa. Não iniciada
+```
+
+### Registro A05 (15/12/2026)
+
+```text
+Atividade: A05 — Gateway mockado único
+Data / branch / commit: 15/12/2026 / main / 831e215 (sem commits; árvore suja)
+Status anterior → novo: [ ] → [~] (critérios atendidos; aguardando revisão do responsável). A04 aceita pelo responsável ao pedir a continuidade das atividades
+Skills usadas: test-driven-development (testes escritos antes do código), verification-before-completion, proj_infiltro-docs
+Arquivos alterados: infiltro/modules/gateway/ (novo), infiltro/config.py, infiltro/modules/dashboard/{pages,runtime,simulation}.py, simulador.py, iniciar_painel.py, tests/gateway/ (novo), README.md, docs/data_contract.md, docs/adr/0002, Plano_Infiltrometros.xlsx
+Decisões / ADRs: ADR-0002 implementada com ressalvas (InProcessTransport via cliente WSGI até a A09; painel com séries legadas até a A12/A13)
+Comandos executados e resultados reais: .venv/bin/pytest -q → 177 passed; ruff check . → 1 ocorrência (B905, mantida para A08); CLI --total 6 contra servidor real; limite e cancelamento do painel; página INF-06 no navegador sem erros
+Evidências (caminhos): docs/validation/A05_RELATORIO_GATEWAY.md
+Regressões / riscos / bloqueios: nenhuma regressão; ponta a ponta com DataRouter pendente da A09
+README e documentação atualizados: simulador, estrutura, testes, contrato, ADR-0002 e status
+Próxima atividade desbloqueada: A06, somente após autorização expressa. Não iniciada
+```
+
+### Registro A06 (15/12/2026)
+
+```text
+Atividade: A06 — Registro e identificação de equipamentos
+Data / branch / commit: 15/12/2026 / main / 831e215 (sem commits; árvore suja, inclui a A05)
+Status anterior → novo: [ ] → [~] (critérios atendidos; aguardando revisão do responsável). A05 aceita pelo responsável em 15/12/2026
+Skills usadas: test-driven-development (testes antes do código), verification-before-completion, proj_infiltro-docs; webapp-testing aplicado manualmente pelo navegador do app
+Arquivos alterados: infiltro/modules/devices/ (novo), armazenamento.py (resumos delegados, método cauda), infiltro/modules/dashboard/{api,pages,runtime,simulation}.py, web/templates/_selecao.jinja, tests/devices/ (novo), README.md, docs/adr/0006, Plano_Infiltrometros.xlsx
+Decisões / ADRs: ADR-0006 implementada com ressalvas (registro ao abrir ensaio até existir campanha na A07)
+Comandos executados e resultados reais: .venv/bin/pytest -q → 217 passed; ruff check . → All checks passed (B905 saiu com o código movido); navegador: simulação com IDs INF-10, INF-2 e SOLO_A listados em ordem natural, sem erros no console
+Evidências (caminhos): docs/validation/A06_RELATORIO_DISPOSITIVOS.md
+Regressões / riscos / bloqueios: nenhuma regressão; ordenação das listas passou de lexicográfica para natural (igual para INF-01..INF-99)
+README e documentação atualizados: IDs, estrutura, online/offline, testes, Ruff, ADR-0006 e status
+Próxima atividade desbloqueada: A07, somente após autorização expressa. Não iniciada
+```
+
+### Registro A07 (15/12/2026)
+
+```text
+Atividade: A07 — Campanha e sessões de coleta
+Data / branch / commit: 15/12/2026 / main / 831e215 (sem commits; árvore suja, inclui A05 e A06)
+Status anterior → novo: [ ] → [~] (critérios atendidos; aguardando revisão do responsável). A06 aceita pelo responsável em 15/12/2026
+Skills usadas: test-driven-development (testes escritos antes do código), verification-before-completion, requesting-code-review (autorrevisão do diff), proj_infiltro-docs; webapp-testing aplicado manualmente pelo navegador do app
+Arquivos alterados: infiltro/modules/experiment/ (novo), infiltro/core/exceptions.py (ConflictError), armazenamento.py (campanha_id nos ensaios novos, historico ignora pastas _), infiltro/modules/dashboard/{api,pages,runtime,errors}.py, infiltro/modules/gateway/mock_gateway.py (desfaz aberturas se uma for recusada), tests/experiment/ (novo; 31 testes), tests/devices/test_device_routes.py (ajuste: ignora arquivos de campanha ao contar pastas), README.md, docs/data_contract.md, docs/adr/0003, 0006 e 0007, Plano_Infiltrometros.xlsx
+Decisões / ADRs: ADR-0003 e ADR-0007 implementadas com ressalvas (arquivo _campanha-<id>.json na raiz de dados; campanha encerra com o último ensaio; sem mistura de origem)
+Comandos executados e resultados reais: .venv/bin/pytest -q → 248 passed; ruff check . → All checks passed; servidor real: 2 execuções do simulador → 2 campanhas distintas, painel abriu campanha, 2º ensaio e simulação sobre ocupado → 409, botão Encerrar no navegador encerrou ensaios e campanha, sem erros no console
+Evidências (caminhos): docs/validation/A07_RELATORIO_CAMPANHAS.md
+Regressões / riscos / bloqueios: primeira versão (subpasta dados/_campanhas/) quebrou 2 testes originais (dados/ só com pastas de equipamento; ordem dos IDs na mensagem 409); resolvido no código, sem alterar os testes originais; um teste da A06 foi ajustado para ignorar arquivos; riscos no relatório
+README e documentação atualizados: campanha, 409, estrutura, testes, contrato, ADR-0003, 0006 e 0007, status
+Próxima atividade desbloqueada: A08, somente após autorização expressa. Não iniciada
 ```
 
 ### Registro — planilha de acompanhamento (15/12/2026)

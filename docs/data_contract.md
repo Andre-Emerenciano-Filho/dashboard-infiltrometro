@@ -52,8 +52,15 @@ Só `infiltrometro_id` é obrigatório. As regras dos opcionais são:
 Em caso de sucesso, a resposta é `201`:
 
 ```json
-{"ensaio_id": "<uuid>", "infiltrometro_id": "INF-01", "gateway_id": "ESP-01", "estado": "ativo"}
+{"ensaio_id": "<uuid>", "infiltrometro_id": "INF-01", "gateway_id": "ESP-01", "estado": "ativo",
+ "campanha_id": "<uuid>"}
 ```
+
+`campanha_id` é aditivo (A07). Com `gateway_id` e campanha ativa nesse gateway, o ensaio entra nela; caso contrário uma **campanha implícita** é criada (`criada_por: "api_v0"`), uma por abertura quando não há `gateway_id`. Um gateway não mistura `simulado` e `equipamento` numa campanha ativa.
+
+Um infiltrômetro que já tem ensaio ativo (de qualquer origem ou campanha) **não ganha outro**: a resposta é `409` com `{"erro": "Encerre antes o ensaio ativo de INF-01 (INF-01: <ensaio_id ativo>)."}`. Isso substitui o `201` anterior para esse caso (decisão do responsável em 15/12/2026, ADR-0007). `POST /api/ensaios/<id>/encerrar` continua idempotente; ao encerrar o último ensaio ativo de uma campanha, a campanha também é encerrada. `GET /api/gateways/<id>` ganhou `campanha_ativa` (objeto com `campanha_id`, `nome`, `gateway_id`, `origem`, `criada_em`, `criada_por`, `encerrada_em`, ou `null`).
+
+Metadados da campanha ficam em `dados/_campanha-<campanha_id>.json`, gravados de forma atômica. O `campanha_id` é gravado no `.json` dos ensaios **novos**; os ensaios anteriores à A07 não são reescritos e aparecem sem campanha.
 
 ### `POST /api/medicoes`
 
@@ -88,7 +95,7 @@ As mensagens de `400` do v0 foram preservadas, por exemplo `"tempo_ms deve ser u
 ## 4. `nivel_mm` e compatibilidade (ADR-0009)
 
 - **Contrato v0:** continua aceitando `nivel_mm` opcional, para não quebrar clientes. Se o campo vier, é gravado na coluna existente; se não vier, a coluna fica vazia.
-- **Novas coletas:** não devem enviar `nivel_mm`. O simulador ainda o gera e deixa de enviá-lo na A05 (`MockGateway`). A remoção nas visualizações e a ausência nas exportações simplificadas acontecem na A11, A12 e A13.
+- **Novas coletas:** não devem enviar `nivel_mm`. Desde a A05 o gateway simulado (`MockGateway` com `SyntheticSeries`, usado pela linha de comando) não o envia. A simulação do painel e as funções legadas de `simulador.py` ainda o geram, porque o painel mostra o gráfico de nível até a A12/A13 e testes atuais as usam. A remoção nas visualizações e a ausência nas exportações simplificadas acontecem na A11, A12 e A13.
 - **Contrato v1, sem o campo:** depende do contrato de hardware e não existe ainda.
 - **Dados históricos:** nunca são apagados nem regravados. O formato anterior ao v0 (`dados/<ensaio_id>.csv` com `sequencia;tempo_ms;nivel_mm`) continua legível e baixável, e recusa novas medições.
 

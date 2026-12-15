@@ -1,6 +1,14 @@
 # ADR-0003 — Campanhas e ensaios
 
-- **Status:** Aprovada (15/12/2026), com a compatibilidade da API v0 preservada. O mecanismo da campanha implícita será confirmado na A07.
+- **Status:** Aprovada (15/12/2026), com a compatibilidade da API v0 preservada. Implementada na A07 (15/12/2026), com as ressalvas abaixo.
+- **Ressalvas da implementação (A07):**
+  - O arquivo da campanha ficou em `dados/_campanha-<campanha_id>.json` (raiz da pasta de dados), e não em `dados/_campanhas/`. Uma subpasta seria listada como se fosse um infiltrômetro por código e testes existentes que assumem que `dados/` só contém pastas de equipamentos. O prefixo `_` continua inválido em ID de infiltrômetro. O histórico já ignora diretórios iniciados por `_`.
+  - A campanha encerra sozinha quando o último ensaio ativo dela é encerrado (decisão da implementação, reversível), além de encerrar pelo botão do gateway. Encerrar um ensaio que não é o último não encerra a campanha.
+  - Uma campanha ativa por gateway não mistura origem: abrir ensaio `equipamento` com campanha `simulado` ativa (ou o inverso) no mesmo gateway recebe `409`.
+  - Sem `gateway_id` na API v0, cada abertura cria a própria campanha implícita (`criada_por: "api_v0"`).
+  - A campanha guarda `gateway_id` e `origem`; o metadado `campanha_id` entra só nos ensaios novos. O `.json` de ensaios antigos não é tocado.
+  - `GET /api/gateways/<id>` ganhou o campo aditivo `campanha_ativa` (`null` quando não há) e `POST /api/ensaios` ganhou `campanha_id` na resposta.
+  - Pendente: a gravação dos metadados ainda passa pelo `EnsaiosCSV` (adaptador `CsvSessionStore`); a A08 o encapsula.
 - **Relacionados:** ADR-0004, ADR-0007 e ADR-0009; A01 P-03; plano A07 e A10
 
 ## Contexto

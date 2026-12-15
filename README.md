@@ -45,7 +45,7 @@ Cada leitura carrega dois campos de pressão separados e, opcionalmente, o níve
 | :--- | :--- | :---: | :--- |
 | Pressão do ar no recipiente | `pressao_ar_kpa` | kPa | Referência (absoluta ou manométrica) **a confirmar** |
 | Pressão da coluna d’água | `pressao_coluna_agua_kpa` | kPa | Referência **a confirmar** |
-| Nível da água | `nivel_mm` | mm | Opcional; hoje só gerado pelo simulador |
+| Nível da água | `nivel_mm` | mm | Legado e opcional; o gateway simulado (`MockGateway`) não o envia. Só a simulação do painel e as funções legadas ainda o geram, até a A12/A13 |
 | Tempo decorrido | `tempo_ms` | ms | Relógio do equipamento, desde o início da coleta |
 
 > ⚠️ **O servidor não converte pressão em nível.** A conversão depende da referência de pressão, da instalação e da calibração, que ainda não foram confirmadas.
@@ -97,8 +97,8 @@ A lista completa e fixada está em [requirements.txt](requirements.txt). Os grá
 
 - As pressões simuladas são séries lineares independentes, sem relação física com o nível.
 - `INF-03` e `INF-04` existem para testar ensaios com mais de dois equipamentos e podem ser removidos sem afetar o resto.
-- As séries ficam em `SERIES` e o gateway em `GATEWAYS`, no [simulador.py](simulador.py).
-- Um ID válido tem de 1 a 32 letras, números, `-` ou `_`. Qualquer ID que já tenha enviado dados aparece no painel.
+- As séries legadas (com nível) ficam em `SERIES` no [simulador.py](simulador.py). O gateway simulado da A05 usa as pressões de [series.py](infiltro/modules/gateway/series.py): as mesmas de `INF-01` a `INF-04` e séries geradas por semente (`--seed`) para os demais IDs, sem limite de quantidade.
+- Um ID válido tem de 1 a 32 letras, números, `-` ou `_`. O registro é automático (ADR-0006): qualquer ID válido passa a existir quando um ensaio é aberto para ele, sem cadastro prévio e sem limite de quantidade. As listas aparecem em ordem natural (`INF-2` antes de `INF-10`). O ID do gateway é só o caminho das leituras e nunca separa dados.
 
 ---
 
@@ -119,10 +119,12 @@ dashboard-infiltrometro/
 │   ├── core/                      # Measurement, identificadores e exceções (sem Flask)
 │   └── modules/
 │       ├── distribution/          # GatewayReceiver: validação estrutural dos payloads
+│       ├── devices/               # Device, DeviceManager e estado de comunicação (online/offline)
+│       ├── gateway/               # MockGateway, transportes, séries simuladas e SimulationRunner
 │       └── dashboard/             # rotas (páginas e API v0), erros e simulação do painel
-├── armazenamento.py               # validação, CSV, metadados, online/offline
+├── armazenamento.py               # CSV, metadados, deduplicação e lacunas
 ├── selecao.py                     # seleção de equipamentos e gateway (match/case)
-├── simulador.py                   # infiltrômetros e ESP simulados
+├── simulador.py                   # linha de comando do gateway simulado e funções legadas
 ├── iniciar_painel.py              # abre o servidor local ou em rede
 ├── preparar.sh                    # Linux: cria a .venv e instala dependências
 ├── abrir-painel.sh                # Linux: painel só neste PC
@@ -154,16 +156,19 @@ dashboard-infiltrometro/
 | [infiltro/main.py](infiltro/main.py) | `create_app`: monta Flask, registra os blueprints e os tratadores de erro e recebe o armazenamento por injeção |
 | [infiltro/config.py](infiltro/config.py) | `Settings` (equipamentos e gateways conhecidos, leituras permitidas, pastas web) e `configure_logging` |
 | [infiltro/core/](infiltro/core/) | `Measurement` (medição imutável: três grandezas e metadados), formatos de ID e exceções do domínio. Sem Flask e sem I/O |
+| [infiltro/modules/devices/](infiltro/modules/devices/) | `DeviceManager` (registro automático, listas em ordem natural, resumo de infiltrômetros e gateways, falha de leitura isolada por equipamento com `diagnostico` e log), `Device` e `connection_status.compute` (regra online/offline, função pura). Só lê o armazenamento |
+| [infiltro/modules/experiment/](infiltro/modules/experiment/) | `ExperimentManager` (abertura de ensaios, uma campanha ativa por gateway, um ensaio ativo por infiltrômetro, encerramento idempotente, tudo sob lock), `Campaign`/`Session`, `JsonCampaignStore` (gravação atômica) e `CsvSessionStore` (adaptador sobre `EnsaiosCSV` até a A08) |
+| [infiltro/modules/gateway/](infiltro/modules/gateway/) | `MockGateway` (ESP principal simulada, N infiltrômetros intercalados, falhas determinísticas), `GatewayTransport` com `HttpTransport` e `InProcessTransport`, `SyntheticSeries` e `SimulationRunner` (limite e cancelamento das simulações do painel) |
 | [infiltro/modules/distribution/gateway_receiver.py](infiltro/modules/distribution/gateway_receiver.py) | `GatewayReceiver`: validação estrutural centralizada dos payloads de ensaio e de medição |
 | [infiltro/modules/dashboard/](infiltro/modules/dashboard/) | `pages.py` (painel, página por infiltrômetro, simulação, controle de ensaios, download de CSV), `api.py` (API v0 `/api/...`), `errors.py` (404/409 e 500 em JSON na API), `simulation.py` (simulação disparada pelo painel) e `runtime.py` (dependências por aplicação) |
-| [armazenamento.py](armazenamento.py) | Classe `EnsaiosCSV`: valida leituras, grava CSV com `fsync`, detecta duplicatas e lacunas, calcula online/offline |
+| [armazenamento.py](armazenamento.py) | Classe `EnsaiosCSV`: grava CSV com `fsync`, detecta duplicatas e lacunas. Os resumos de infiltrômetros e gateways delegam ao `DeviceManager` |
 | [selecao.py](selecao.py) | Seleção da quantidade de equipamentos, do gateway e do modo de envio com `match`/`case` |
-| [simulador.py](simulador.py) | Gera as séries e envia pela API, com ou sem gateway |
+| [simulador.py](simulador.py) | Linha de comando do gateway simulado; mantém as funções legadas (`leitura_simulada`, `simular`, `simular_varios`, `simular_gateway`) |
 | [iniciar_painel.py](iniciar_painel.py) | Inicia o servidor (`--rede`, `--porta`) e mostra os endereços da máquina |
 | [web/templates/](web/templates/) | `painel.jinja`, `infiltrometro.jinja`, `_unidades.jinja`, `_gateways.jinja` e `_selecao.jinja` (seletor de gateway e quantidade, compartilhado pela simulação e pelo controle de ensaios) |
 | [web/assets/](web/assets/) | `painel.css`, `tema.js` (modo escuro), `painel.js` e `infiltrometro.js` (gráficos em SVG e atualização via `fetch()`) |
 
-> A organização segue a [arquitetura proposta](docs/architecture.md) (ADR-0001 e ADR-0012). Na A03 a camada HTTP foi movida para `infiltro/`, sem mudança de URL, contrato ou comportamento. Na A04 a validação dos payloads foi centralizada no `GatewayReceiver`, com o modelo `Measurement`. `armazenamento.py`, `selecao.py` e `simulador.py` continuam na raiz e migram nas próximas etapas.
+> A organização segue a [arquitetura proposta](docs/architecture.md) (ADR-0001 e ADR-0012). Na A03 a camada HTTP foi movida para `infiltro/`, sem mudança de URL, contrato ou comportamento. Na A04 a validação dos payloads foi centralizada no `GatewayReceiver`, com o modelo `Measurement`. Na A05 o simulador passou a ser uma única ESP simulada (`MockGateway`) com transporte substituível; `simulador.py` ficou como linha de comando e fachada legada. `armazenamento.py` e `selecao.py` continuam na raiz e migram nas próximas etapas.
 
 > ⚠️ **Um servidor por pasta de dados.** Dentro de um único processo Flask, um bloqueio coordena as gravações e encerramentos simultâneos. Dois servidores apontando para a mesma pasta `dados/` não são coordenados entre si.
 
@@ -248,7 +253,7 @@ Prepare o ambiente Python novamente na pasta de destino (inclusive de Windows pa
 
 ### Primeiro ensaio com dados simulados
 
-1. Em **Testar com dados simulados**, escolha o **Gateway** (hoje só `ESP-01`), a **Quantidade de equipamentos** (de 1 a 4: `INF-01`, `INF-02`, `INF-03`, `INF-04`, nessa ordem), as **Leituras por equipamento** (5, 10 ou 20) e o **Envio das leituras**. Clique em **Gerar dados de teste**.
+1. Em **Testar com dados simulados**, escolha o **Gateway** (hoje só `ESP-01`), a **Quantidade de equipamentos** (de 1 a 4: `INF-01`, `INF-02`, `INF-03`, `INF-04`, nessa ordem), as **Leituras por equipamento** (5, 10 ou 20) e o **Envio das leituras**. Para usar outros IDs, preencha **Ou informe os IDs** (por exemplo `INF-05, INF-06`), que substitui a quantidade. Clique em **Gerar dados de teste**.
    - **De uma vez:** grava tudo na hora, com 1 s simulado entre leituras. Com 1 equipamento, o painel abre direto o ensaio; com 2 ou mais, volta à lista **Infiltrômetros**.
    - **Uma por segundo, em tempo real:** envia em segundo plano no servidor. Os equipamentos aparecem **Online** enquanto recebem, e o envio continua mesmo com o navegador fechado.
 2. A ESP simulada repassa as leituras de todos os escolhidos, intercaladas (uma de cada infiltrômetro por rodada). Cada equipamento ganha o próprio ensaio e CSV; os demais não recebem nada. Com 1 equipamento e cinco leituras, a sequência vai de 1 a 5 e o nível de 100 mm a 98 mm.
@@ -261,7 +266,9 @@ Prepare o ambiente Python novamente na pasta de destino (inclusive de Windows pa
 3. A ESP descobre o `ensaio_id` de cada infiltrômetro em `GET /api/gateways/ESP-01` e envia as leituras com o `infiltrometro_id` de quem mediu.
 4. Para terminar, clique em **Encerrar os N ensaios da ESP-01**, ou encerre um ensaio por vez na página dele.
 
-> Um infiltrômetro que já tem ensaio ativo não ganha outro (resposta `409`): a ESP não saberia em qual gravar. Encerre o anterior primeiro.
+> Um infiltrômetro que já tem ensaio ativo não ganha outro, nem pelo painel nem pela API (resposta `409`, com o `ensaio_id` ativo na mensagem): a ESP não saberia em qual gravar. Encerre o anterior primeiro.
+>
+> **Campanha.** Os ensaios abertos juntos num gateway formam uma *campanha* (arquivo `dados/_campanha-<id>.json`, sem alterar os CSVs). Um gateway tem uma campanha ativa por vez e ela não mistura dados simulados e de equipamento (`409`). A campanha termina ao encerrar o último ensaio dela ou pelo botão **Encerrar os N ensaios**. Ensaios anteriores à campanha continuam no histórico, sem `campanha_id`. O CSV geral por campanha ainda não existe (A10).
 
 ### Página de cada infiltrômetro
 
@@ -283,7 +290,7 @@ O botão **Modo escuro** lembra a escolha no navegador. Os dados estão identifi
 | **Gateway (ESP)** | Online enquanto ao menos um dos infiltrômetros que ele repassa estiver online |
 | **Sem leituras** | Equipamento conhecido, mas ainda sem leitura válida |
 
-Os valores são uma hipótese do simulador, ajustável em `FATOR_LIMITE`, `LIMITE_MINIMO_S` e `LIMITE_PADRAO_S` no [armazenamento.py](armazenamento.py).
+Os valores são uma hipótese reversível, definida em `FACTOR`, `MINIMUM_S` e `DEFAULT_S` no [connection_status.py](infiltro/modules/devices/connection_status.py) (os nomes antigos `FATOR_LIMITE`, `LIMITE_MINIMO_S` e `LIMITE_PADRAO_S` continuam em `armazenamento.py`). Usa o horário de recebimento no servidor, não o tempo do equipamento. Se as últimas linhas de um ensaio não puderem ser lidas, só aquele infiltrômetro fica offline, com o campo `diagnostico` na API e um aviso no log; os demais não são afetados.
 
 ---
 
@@ -384,7 +391,7 @@ Para a análise estática, instale as ferramentas de desenvolvimento uma vez e r
 .venv/bin/ruff check .
 ```
 
-O Ruff aponta uma ocorrência anterior à A03, mantida por decisão do responsável para a A08: `armazenamento.py` B905.
+O Ruff não aponta ocorrências. A antiga B905 de `armazenamento.py` saiu junto com o cálculo de online/offline, movido na A06 para `connection_status.py` com `zip(..., strict=False)`, porque os dois lados têm tamanhos diferentes por construção.
 
 | Arquivo | O que verifica |
 | :--- | :--- |
@@ -397,27 +404,38 @@ O Ruff aponta uma ocorrência anterior à A03, mantida por decisão do responsá
 | [tests/core/test_measurement.py](tests/core/test_measurement.py) | `Measurement` imutável, preservação exata dos valores, invariantes estruturais, ausência de limites científicos e identificadores |
 | [tests/distribution/test_gateway_receiver.py](tests/distribution/test_gateway_receiver.py) | Payloads válidos e inválidos (campos, tipos, NaN/inf, IDs, tempo, sequência), `nivel_mm` legado e pedido de ensaio |
 | [tests/infiltro/test_api_contract_v0.py](tests/infiltro/test_api_contract_v0.py) | Mensagens de erro v0 preservadas, log das recusas, valores gravados sem transformação, `nivel_mm` legado, duplicata e conflito |
+| [tests/devices/](tests/devices/) | Estado online/offline, N = 1, 2, 4, 5 e 50, ordem natural, registro automático, IDs inválidos sem pasta criada, gateway × infiltrômetro independentes, queda e falha de leitura isoladas, configuração com 1 e 10 equipamentos, IDs informados no painel |
+| [tests/gateway/](tests/gateway/) | `MockGateway` com N = 1, 2, 4, 5 e 50, intercalação, payload sem `nivel_mm`, relógio controlado, repetibilidade por semente, reenvio, desconexão, atraso, falha de transporte, cancelamento, `SimulationRunner`, integração pela API (em processo e HTTP real, com o mesmo resultado) e linha de comando com 5 equipamentos |
+| [tests/experiment/](tests/experiment/) | Campanha com 1, 2, 5 e 12 infiltrômetros, segundo ensaio ativo (`409`), abertura concorrente (um único `201`), encerramento concorrente com abertura, reinício, estado herdado com dois ativos, campanha implícita da API v0, mistura de origens, ensaio legado intacto (hash), pacote tardio e de sessão errada, escrita atômica e ID malicioso |
 | [tests/infiltro/test_app_factory.py](tests/infiltro/test_app_factory.py) | `create_app` com armazenamento injetado e apps isolados, erro 500 em JSON na API e HTML nas páginas, fachada `app.py` e ausência de imports circulares |
 
-Resultado atual no Linux (Python 3.12.3, 15/12/2026): **`136 passed`** (os 55 originais, 7 da A03 e 74 da A04).
+Resultado atual no Linux (Python 3.12.3, 15/12/2026): **`248 passed`** (os 55 originais, 7 da A03, 74 da A04, 41 da A05, 40 da A06 e 31 da A07).
 
 ### Simulador de linha de comando
 
-Com o painel aberto, envie leituras simuladas:
+Com o painel aberto, uma única ESP simulada (`ESP-01`) envia as leituras de todos os infiltrômetros, intercaladas, pela mesma API prevista para o hardware. Os dados são **simulados**: os ensaios ficam marcados com `origem: "simulado"` e as leituras levam só tempo e as duas pressões, sem `nivel_mm`.
 
 ```bash
 .venv/bin/python simulador.py --url http://127.0.0.1:5000 --quantidade 5
+.venv/bin/python simulador.py --total 6 --quantidade 20 --intervalo 0 --passo-ms 1000 --seed 1
 ```
 
 | Opção | Efeito |
 | :--- | :--- |
 | `--url` | Endereço do servidor, com porta e sem `/painel` (padrão `http://127.0.0.1:5000`) |
 | `--quantidade` | Leituras por infiltrômetro (padrão 5) |
-| `--intervalo` | Pausa entre envios, em segundos (padrão 1) |
-| `--equipamentos N` | Quantos participam (1 a 4, sempre os primeiros IDs; padrão `todos`) |
-| `--infiltrometros INF-02 INF-04` | Quais participam (não combina com `--equipamentos`) |
+| `--intervalo` | Pausa entre rodadas, em segundos (padrão 1); 0 envia tudo de uma vez |
+| `--passo-ms` | Fixa `tempo_ms` em (sequência − 1) × passo, em vez de medir o relógio (geração em lote repetível) |
+| `--seed` | Semente das séries dos IDs além de `INF-01` a `INF-04` (padrão 0) |
+| `--equipamentos N` | Quantos dos IDs conhecidos participam (1 a 4, sempre os primeiros; padrão `todos`) |
+| `--total N` | Gera N infiltrômetros `INF-01`, `INF-02`, … sem limite fixo |
+| `--infiltrometros INF-02 INF-07` | Quais participam, qualquer ID válido (as três opções de seleção são exclusivas) |
 | `--gateway ESP-01` | ESP que repassa as leituras, intercaladas (padrão) |
-| `--sem-gateway` | Modo antigo: cada infiltrômetro envia sozinho e ao mesmo tempo |
+| `--sem-gateway` | **Obsoleto.** Modo antigo: cada infiltrômetro envia sozinho, com `nivel_mm`; só aceita `INF-01` a `INF-04` |
+
+Ao terminar, o simulador mostra o ensaio de cada infiltrômetro e a contagem de respostas (`gravada`, `duplicada`). Sem resposta do servidor, a mesma leitura é reenviada até três vezes; o servidor a deduplica. Atraso, desconexão e reenvio podem ser simulados de forma determinística pelo `FaultScenario` do [mock_gateway.py](infiltro/modules/gateway/mock_gateway.py), hoje usado pelos testes.
+
+A simulação em tempo real do painel roda no servidor (`SimulationRunner`): no máximo quatro ao mesmo tempo (a quinta recebe 409) e, ao fechar o servidor com Ctrl+C, as simulações em andamento são canceladas e seus ensaios encerrados.
 
 Se o simulador parar antes do encerramento, abra a página do ensaio e clique em **Encerrar ensaio**.
 
@@ -476,7 +494,7 @@ O painel implementa as seguintes proteções:
 
 ## 🏗️ Arquitetura Proposta (em avaliação)
 
-> ⚠️ **Esta seção descreve a arquitetura alvo, implementada por etapas.** A arquitetura foi aprovada em 15/12/2026. Até agora foram executadas a A03 (pacote `infiltro/`, factory, configuração, logging e ferramentas; [relatório](docs/validation/A03_RELATORIO_ESTRUTURA.md)) e a A04 (modelo `Measurement`, validação centralizada e [contrato de dados](docs/data_contract.md); [relatório](docs/validation/A04_RELATORIO_CONTRATO.md)). Campanhas, CSV geral, exportações simplificadas e as demais funcionalidades abaixo **ainda não existem**. O comportamento descrito nas seções anteriores continua sendo o do software em uso.
+> ⚠️ **Esta seção descreve a arquitetura alvo, implementada por etapas.** A arquitetura foi aprovada em 15/12/2026. Até agora foram executadas a A03 (pacote `infiltro/`, factory, configuração, logging e ferramentas; [relatório](docs/validation/A03_RELATORIO_ESTRUTURA.md)), a A04 (modelo `Measurement`, validação centralizada e [contrato de dados](docs/data_contract.md); [relatório](docs/validation/A04_RELATORIO_CONTRATO.md)), a A05 (gateway simulado único `MockGateway`, N infiltrômetros sem limite fixo e cenários de falha; [relatório](docs/validation/A05_RELATORIO_GATEWAY.md)) a A06 (registro automático de infiltrômetros com `DeviceManager`; [relatório](docs/validation/A06_RELATORIO_DISPOSITIVOS.md)) e a A07 (campanhas e ensaios com `ExperimentManager`; [relatório](docs/validation/A07_RELATORIO_CAMPANHAS.md)). O CSV geral, exportações simplificadas e as demais funcionalidades abaixo **ainda não existem**. O comportamento descrito nas seções anteriores continua sendo o do software em uso.
 
 A auditoria do código atual (atividade A01) e o desenho da arquitetura alvo (atividade A02) estão documentados em `docs/`:
 
