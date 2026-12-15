@@ -12,7 +12,7 @@
   <a class="skip" href="#principal">Pular para o conteúdo</a>
   <header><div class="bar">
     <a class="marca" href="/painel"><span class="icone" aria-hidden="true">≋</span> Infiltrômetro</a>
-    <nav aria-label="Seções"><a href="{{ url_for('painel') }}#infiltrometros">Infiltrômetros</a><a href="#ensaios">Ensaios</a>{% if ensaio %}<a href="#graficos">Gráficos</a><a href="#registros">Medições</a>{% endif %}<a href="{{ url_for('painel') }}#historico">Histórico</a>
+    <nav aria-label="Seções"><a href="{{ url_for('pages.painel') }}#infiltrometros">Infiltrômetros</a><a href="#ensaios">Ensaios</a>{% if ensaio %}<a href="#graficos">Gráficos</a><a href="#registros">Medições</a>{% endif %}<a href="{{ url_for('pages.painel') }}#historico">Histórico</a>
       <button type="button" class="tema" aria-pressed="false"><span aria-hidden="true">◐</span> Modo escuro</button>
     </nav>
   </div></header>
@@ -46,15 +46,15 @@
         <ul class="ensaios">
           {% for item in unidade.lista_ensaios %}
           <li{% if ensaio and item.id == ensaio.id %} class="selecionado"{% endif %}>
-            <a href="{{ url_for('painel_infiltrometro', infiltrometro=unidade.infiltrometro_id, ensaio=item.id) }}"{% if ensaio and item.id == ensaio.id %} aria-current="true"{% endif %}>{{ item.nome }}</a>
+            <a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=unidade.infiltrometro_id, ensaio=item.id) }}"{% if ensaio and item.id == ensaio.id %} aria-current="true"{% endif %}>{{ item.nome }}</a>
             <small class="codigo-curto">{{ item.id[:8] }} · {{ 'Encerrado' if item.encerrado else 'Ativo' }} · {{ item.quantidade }} leitura{{ 's' if item.quantidade != 1 }}{% if item.origem == 'simulado' %} · simulado{% endif %}</small>
           </li>
           {% endfor %}
         </ul>
-        {% else %}<p>Inicie um ensaio para {{ unidade.infiltrometro_id }} no <a href="{{ url_for('painel') }}#controle">painel principal</a> ou rode o simulador.</p>{% endif %}
+        {% else %}<p>Inicie um ensaio para {{ unidade.infiltrometro_id }} no <a href="{{ url_for('pages.painel') }}#controle">painel principal</a> ou rode o simulador.</p>{% endif %}
         {% if ensaio %}<div class="acoes">
-          <a class="secundario" href="{{ url_for('painel', identificador=ensaio.id) }}">Controle do ensaio</a>
-          {% if linhas %}<a class="secundario" href="{{ url_for('baixar_csv', identificador=ensaio.id) }}">Baixar CSV</a>{% endif %}
+          <a class="secundario" href="{{ url_for('pages.painel', identificador=ensaio.id) }}">Controle do ensaio</a>
+          {% if linhas %}<a class="secundario" href="{{ url_for('pages.baixar_csv', identificador=ensaio.id) }}">Baixar CSV</a>{% endif %}
         </div>{% endif %}
         <p id="aviso" role="status" aria-live="polite"></p>
       </section>

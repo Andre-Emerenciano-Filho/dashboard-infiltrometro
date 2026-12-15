@@ -1,12 +1,13 @@
 import csv
 import json
 import os
-import re
 from datetime import datetime
 from pathlib import Path
 from statistics import median
 from threading import Lock
 from uuid import UUID, uuid4
+
+from infiltro.core.identifiers import DEVICE_ID_PATTERN, GATEWAY_ID_PATTERN
 
 
 # Contrato provisório (v0). Formato, unidades e frequência definitivos serão
@@ -16,8 +17,9 @@ CAMPOS_LEITURA = ("sequencia", "tempo_ms", "pressao_ar_kpa", "pressao_coluna_agu
 COLUNAS = ("recebido_em", "infiltrometro_id", "ensaio_id") + CAMPOS_LEITURA
 # Ensaios criados antes do contrato v0 (um CSV por ensaio, sem infiltrômetro).
 COLUNAS_LEGADO = ("sequencia", "tempo_ms", "nivel_mm")
-ID_INFILTROMETRO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
-ID_GATEWAY = ID_INFILTROMETRO  # mesmo formato de ID para a ESP que repassa as leituras
+# Formatos de ID definidos no núcleo (fonte única desde a A04).
+ID_INFILTROMETRO = DEVICE_ID_PATTERN
+ID_GATEWAY = GATEWAY_ID_PATTERN  # mesmo formato de ID para a ESP que repassa as leituras
 ORIGENS = ("simulado", "equipamento")
 
 # Hipótese reversível para o estado online/offline: o limite acompanha a

@@ -12,7 +12,7 @@
   <a class="skip" href="#principal">Pular para o conteúdo</a>
   <header><div class="bar">
     <a class="marca" href="/painel"><span class="icone" aria-hidden="true">≋</span> Infiltrômetro</a>
-    <nav aria-label="Seções"><a href="{{ url_for('painel') }}#infiltrometros">Infiltrômetros</a><a href="#controle">Controle</a>{% if ensaio %}<a href="#registros">Medições</a>{% endif %}<a href="{{ url_for('painel') }}#historico">Histórico</a>
+    <nav aria-label="Seções"><a href="{{ url_for('pages.painel') }}#infiltrometros">Infiltrômetros</a><a href="#controle">Controle</a>{% if ensaio %}<a href="#registros">Medições</a>{% endif %}<a href="{{ url_for('pages.painel') }}#historico">Histórico</a>
       <button type="button" class="tema" aria-pressed="false"><span aria-hidden="true">◐</span> Modo escuro</button>
     </nav>
   </div></header>
@@ -29,7 +29,7 @@
       <div><p class="estado"><i></i>{{ ('Ensaio encerrado' if ensaio.encerrado else 'Ensaio ativo') if ensaio else 'Aguardando ensaio' }}</p>
       <h1>Painel de ensaio</h1>
       <p class="sub">{{ ensaio.nome if ensaio else 'Monitoramento do nível de água no solo' }}</p>
-      {% if ensaio and ensaio.infiltrometro_id %}<p class="sub">Infiltrômetro <a href="{{ url_for('painel_infiltrometro', infiltrometro=ensaio.infiltrometro_id, ensaio=ensaio.id) }}"><strong>{{ ensaio.infiltrometro_id }}</strong></a>{% if ensaio.gateway_id %} via <strong>{{ ensaio.gateway_id }}</strong>{% endif %}{% if ensaio.origem == 'simulado' %} <span class="selo">Dados simulados</span>{% endif %}</p>{% endif %}</div>
+      {% if ensaio and ensaio.infiltrometro_id %}<p class="sub">Infiltrômetro <a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=ensaio.infiltrometro_id, ensaio=ensaio.id) }}"><strong>{{ ensaio.infiltrometro_id }}</strong></a>{% if ensaio.gateway_id %} via <strong>{{ ensaio.gateway_id }}</strong>{% endif %}{% if ensaio.origem == 'simulado' %} <span class="selo">Dados simulados</span>{% endif %}</p>{% endif %}</div>
       <div class="corte" aria-hidden="true"><div class="solo"></div><div class="anel"></div><div class="regua"></div></div>
     </div>
     <section class="indicadores" aria-label="Indicadores do ensaio">
@@ -50,7 +50,7 @@
       <section class="cartao">
         <h2>Testar com dados simulados</h2>
         <p>Escolha quantos equipamentos vão realizar o ensaio. Uma ESP simulada repassa as leituras de todos pela mesma API do hardware.</p>
-        <form id="form-simulacao" method="post" action="{{ url_for('gerar_simulacao') }}">
+        <form id="form-simulacao" method="post" action="{{ url_for('pages.gerar_simulacao') }}">
           {{ seletor("", infiltrometros, gateways, minimo_equipamentos) }}
           <label for="quantidade">Leituras por equipamento</label>
           <select id="quantidade" name="quantidade">
@@ -73,11 +73,11 @@
           {% if ensaio.encerrado %}<a class="botao" href="/painel">Configurar novo ensaio</a>
           {% else %}<button id="encerrar">Encerrar ensaio</button>{% endif %}
           <a class="secundario" href="/painel/{{ ensaio.id }}">Atualizar leituras</a>
-          {% if linhas %}<a class="secundario" href="{{ url_for('baixar_csv', identificador=ensaio.id) }}">Baixar CSV</a>{% endif %}
+          {% if linhas %}<a class="secundario" href="{{ url_for('pages.baixar_csv', identificador=ensaio.id) }}">Baixar CSV</a>{% endif %}
         </div>
         {% if not linhas %}
         <p>O CSV ficará disponível após a primeira leitura. Para experimentar agora, crie uma simulação separada com cinco leituras.</p>
-        <form method="post" action="{{ url_for('gerar_simulacao') }}">
+        <form method="post" action="{{ url_for('pages.gerar_simulacao') }}">
           <input type="hidden" name="quantidade" value="5">
           <button type="submit">Gerar dados de teste</button>
         </form>
@@ -87,12 +87,12 @@
         <div class="ativos" data-gateway="{{ g.gateway_id }}">
           <p class="rotulo">Ensaios ativos via {{ g.gateway_id }}</p>
           <ul class="ensaios">
-            {% for item in g.ensaios_ativos %}<li><a href="{{ url_for('painel_infiltrometro', infiltrometro=item.infiltrometro_id, ensaio=item.ensaio_id) }}"><strong>{{ item.infiltrometro_id }}</strong> · {{ item.nome }}</a> <small class="codigo-curto">{{ item.ensaio_id[:8] }}</small></li>{% endfor %}
+            {% for item in g.ensaios_ativos %}<li><a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=item.infiltrometro_id, ensaio=item.ensaio_id) }}"><strong>{{ item.infiltrometro_id }}</strong> · {{ item.nome }}</a> <small class="codigo-curto">{{ item.ensaio_id[:8] }}</small></li>{% endfor %}
           </ul>
           <div class="acoes"><button type="button" class="encerrar-gateway" data-gateway="{{ g.gateway_id }}">Encerrar os {{ g.ensaios_ativos|length }} ensaio{{ 's' if g.ensaios_ativos|length != 1 }} da {{ g.gateway_id }}</button></div>
         </div>
         {% endfor %}
-        <form id="config" method="post" action="{{ url_for('iniciar_com_equipamento') }}">
+        <form id="config" method="post" action="{{ url_for('pages.iniciar_com_equipamento') }}">
           {{ seletor("controle-", infiltrometros, gateways, minimo_equipamentos) }}
           <label for="nome">Nome do ensaio</label>
           <input id="nome" name="nome" maxlength="80" required placeholder="Ex.: Parcela A — repetição 1">
@@ -122,12 +122,12 @@
           <thead><tr><th>Ensaio</th><th>Infiltrômetro</th><th>Última gravação do CSV</th><th>Estado</th><th>Leituras</th><th>Arquivo</th></tr></thead>
           <tbody>{% for item in historico %}
             <tr>
-              <td><a href="{{ url_for('painel', identificador=item.id) }}#registros">{{ item.nome }}</a><small class="codigo-curto">{{ item.id[:8] }}</small></td>
-              <td>{% if item.infiltrometro_id %}<a href="{{ url_for('painel_infiltrometro', infiltrometro=item.infiltrometro_id, ensaio=item.id) }}">{{ item.infiltrometro_id }}</a>{% else %}—{% endif %}{% if item.origem == 'simulado' %} <span class="selo">simulado</span>{% endif %}</td>
+              <td><a href="{{ url_for('pages.painel', identificador=item.id) }}#registros">{{ item.nome }}</a><small class="codigo-curto">{{ item.id[:8] }}</small></td>
+              <td>{% if item.infiltrometro_id %}<a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=item.infiltrometro_id, ensaio=item.id) }}">{{ item.infiltrometro_id }}</a>{% else %}—{% endif %}{% if item.origem == 'simulado' %} <span class="selo">simulado</span>{% endif %}</td>
               <td>{{ item.gravacao.strftime('%d/%m/%Y %H:%M') }}</td>
               <td>{{ 'Encerrado' if item.encerrado else 'Ativo' }}</td>
               <td>{{ item.quantidade }}</td>
-              <td>{% if item.quantidade %}<a href="{{ url_for('baixar_csv', identificador=item.id) }}">Baixar CSV</a>{% else %}Sem medições{% endif %}</td>
+              <td>{% if item.quantidade %}<a href="{{ url_for('pages.baixar_csv', identificador=item.id) }}">Baixar CSV</a>{% else %}Sem medições{% endif %}</td>
             </tr>
           {% endfor %}</tbody>
         </table>

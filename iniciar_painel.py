@@ -8,6 +8,7 @@ import requests
 from werkzeug.serving import make_server
 
 from app import app
+from infiltro.config import configure_logging
 
 
 def enderecos_rede(porta):
@@ -33,6 +34,7 @@ def main():
     parser.add_argument("--rede", action="store_true", help="Permitir acesso na rede local.")
     parser.add_argument("--porta", type=int, default=5000)
     args = parser.parse_args()
+    configure_logging()
     if not 1 <= args.porta <= 65535:
         parser.error("Escolha uma porta entre 1 e 65535.")
     origem = f"http://127.0.0.1:{args.porta}"

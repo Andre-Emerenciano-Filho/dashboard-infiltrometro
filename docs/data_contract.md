@@ -1,0 +1,108 @@
+# Contrato de dados — `v0-provisorio`
+
+- **Situação:** contrato em uso, formalizado na A04 (15/12/2026).
+- **Implementação:**
+  - modelo `infiltro.core.measurement.Measurement`;
+  - validação estrutural em `infiltro.modules.distribution.gateway_receiver.GatewayReceiver`;
+  - formatos de ID em `infiltro.core.identifiers`.
+- **Decisões relacionadas:** ADR-0005 (formatos), ADR-0009 (legado e `nivel_mm`) e ADR-0010 (erros).
+
+> ⚠️ **Nomes, unidades, referências de pressão, frequência e transporte são provisórios** até a definição do hardware. Nada aqui foi validado com o equipamento real; todos os dados atuais vêm do simulador.
+
+## 1. Grandezas e metadados
+
+Cada medição tem **exatamente três grandezas experimentais**. Os outros campos são metadados de roteamento e rastreabilidade.
+
+| Campo | Papel | Tipo JSON | Regra estrutural | Unidade (provisória) |
+|---|---|---|---|---|
+| `tempo_ms` | Grandeza | inteiro | ≥ 0. `true`/`false` e decimais são recusados | ms desde o início da coleta, no relógio do equipamento (não é relógio global) |
+| `pressao_ar_kpa` | Grandeza | número | Finito; `NaN`, `±inf`, texto, booleano e inteiros fora do intervalo de `float` são recusados | kPa. Referência (absoluta ou manométrica) **a confirmar** |
+| `pressao_coluna_agua_kpa` | Grandeza | número | Igual a `pressao_ar_kpa` | kPa. Referência **a confirmar** |
+| `infiltrometro_id` | Metadado | texto | `[A-Za-z0-9][A-Za-z0-9_-]{0,31}`; não pode começar por `_` | — |
+| `ensaio_id` | Metadado | texto (UUID) | Valor devolvido por `POST /api/ensaios` | — |
+| `sequencia` | Metadado | inteiro | ≥ 1. Identifica retransmissões e lacunas | — |
+| `gateway_id` | Metadado (opcional) | texto | Mesmo formato do `infiltrometro_id`. Se vier, deve ser o gateway do ensaio (senão `409`) | — |
+| `nivel_mm` | **Legado** (opcional) | número ou `null` | Finito e ≥ 0 | mm. Fora das novas coletas e visualizações (seção 4) |
+
+Campos extras e obrigatórios ausentes são recusados.
+
+Não há limites físicos de faixa. Por exemplo, pressões negativas ou muito grandes são estruturalmente válidas, porque não existe faixa acordada para elas.
+
+## 2. Preservação dos valores
+
+- Os números das pressões são gravados com a representação `repr` do `float` do Python, sem arredondamento.
+  - Um **inteiro** é aceito e gravado como `float`: `101` vira `101.0`. Esse é o comportamento v0, mantido por compatibilidade.
+  - Exemplos verificados em teste: `101.30000000000001`, `1e-07`, `-0.0`, `5e-324` e `1.7976931348623157e+308`.
+- Nenhum valor é convertido, filtrado, interpolado ou preenchido.
+- Lacunas de `sequencia` são contadas e nunca preenchidas.
+
+## 3. Payloads
+
+### `POST /api/ensaios`
+
+```json
+{"infiltrometro_id": "INF-01", "nome": "Parcela A", "origem": "simulado", "gateway_id": "ESP-01"}
+```
+
+Só `infiltrometro_id` é obrigatório. As regras dos opcionais são:
+
+- `nome`: 1 a 80 caracteres imprimíveis, numa linha;
+- `origem`: `simulado` ou `equipamento` (padrão `equipamento`).
+
+Em caso de sucesso, a resposta é `201`:
+
+```json
+{"ensaio_id": "<uuid>", "infiltrometro_id": "INF-01", "gateway_id": "ESP-01", "estado": "ativo"}
+```
+
+### `POST /api/medicoes`
+
+Exige `Content-Type: application/json`; caso contrário, responde `415`.
+
+```json
+{"infiltrometro_id": "INF-01", "ensaio_id": "f28133ce-0ee8-4ac6-9c16-9961cd150bc0",
+ "sequencia": 2, "tempo_ms": 1008, "pressao_ar_kpa": 101.28, "pressao_coluna_agua_kpa": 0.975,
+ "gateway_id": "ESP-01"}
+```
+
+| Situação | Status | Corpo |
+|---|---|---|
+| Nova sequência gravada com `fsync` | `201` | `resultado: "gravada"`, `recebido_em`, `sequencias_ausentes` e os IDs |
+| Reenvio idêntico (inclusive após reinício) | `200` | `resultado: "duplicada"`, sem nova linha |
+| Mesma sequência com outros valores; ensaio encerrado; infiltrômetro ou gateway diferente do ensaio | `409` | `{"erro": "..."}` |
+| Ensaio inexistente | `404` | `{"erro": "Ensaio ou rota inexistente."}` |
+| Estrutura inválida | `400` | `{"erro": "<motivo>"}`, também registrado em log `WARNING` com infiltrômetro, ensaio e sequência, sem o payload completo |
+| Erro inesperado | `500` | `{"erro": "Erro interno do servidor.", "codigo": "erro_interno"}` |
+
+As mensagens de `400` do v0 foram preservadas, por exemplo `"tempo_ms deve ser um inteiro não negativo."`. Quando há mais de um erro no payload, a verificação segue esta ordem e a resposta informa o primeiro encontrado:
+
+1. campos;
+2. `infiltrometro_id`;
+3. `ensaio_id`;
+4. `gateway_id`;
+5. `sequencia`;
+6. `tempo_ms`;
+7. pressões;
+8. `nivel_mm`.
+
+## 4. `nivel_mm` e compatibilidade (ADR-0009)
+
+- **Contrato v0:** continua aceitando `nivel_mm` opcional, para não quebrar clientes. Se o campo vier, é gravado na coluna existente; se não vier, a coluna fica vazia.
+- **Novas coletas:** não devem enviar `nivel_mm`. O simulador ainda o gera e deixa de enviá-lo na A05 (`MockGateway`). A remoção nas visualizações e a ausência nas exportações simplificadas acontecem na A11, A12 e A13.
+- **Contrato v1, sem o campo:** depende do contrato de hardware e não existe ainda.
+- **Dados históricos:** nunca são apagados nem regravados. O formato anterior ao v0 (`dados/<ensaio_id>.csv` com `sequencia;tempo_ms;nivel_mm`) continua legível e baixável, e recusa novas medições.
+
+## 5. Arquivo persistido (CSV individual)
+
+| Item | Valor |
+|---|---|
+| Caminho | `dados/<infiltrometro_id>/<ensaio_id>.csv`, com metadados em `<ensaio_id>.json` e marcador `<ensaio_id>.encerrado` |
+| Codificação | UTF-8 com BOM |
+| Separador e decimal | `;` e ponto decimal |
+| Fim de linha | CRLF |
+| Colunas | `recebido_em;infiltrometro_id;ensaio_id;sequencia;tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa;nivel_mm` |
+| Ordem das linhas | Ordem de chegada |
+| `recebido_em` | Horário local do servidor, ISO 8601 com fuso |
+| `gateway_id` | Fica no `.json`, não no CSV |
+
+As exportações simplificadas e o CSV geral estão definidos no ADR-0005 e serão implementados na A10 e na A11.

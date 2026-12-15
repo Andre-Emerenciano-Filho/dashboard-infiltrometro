@@ -101,7 +101,7 @@ def test_controle_de_ensaios_com_quantidade_e_gateway(cliente, dados):
     esp = cliente.get(f"/api/gateways/{ESP}").json
     ativos = {a["infiltrometro_id"]: a["ensaio_id"] for a in esp["ensaios_ativos"]}
     assert list(ativos) == ["INF-01", "INF-02"] and not esp["online"]
-    for infiltrometro, ensaio in ativos.items():
+    for _infiltrometro, ensaio in ativos.items():
         meta = dados.consultar(ensaio)
         assert meta["origem"] == "equipamento" and meta["nome"] == "Parcela A" and meta["linhas"] == []
     assert not (dados.pasta / "INF-03").exists()
