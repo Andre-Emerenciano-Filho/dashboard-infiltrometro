@@ -1,6 +1,6 @@
 # ADR-0004 — Fonte persistente única e consolidação CSV
 
-- **Status:** Aprovada (15/12/2026). Implementação na A08 e na A10.
+- **Status:** Aprovada (15/12/2026). Implementação na A08 e na A10. Implementada (15/12/2026): um lock por ensaio e CSV geral gerado sob demanda, sem cache materializado.
 - **Relacionados:** ADR-0003, ADR-0005 e ADR-0008; A01 P-01, P-10, R02, R03 e R17; plano A08 e A10
 
 ## Contexto

@@ -1,6 +1,6 @@
 # Contrato de dados — `v0-provisorio`
 
-- **Situação:** contrato em uso, formalizado na A04 (15/12/2026).
+- **Situação:** contrato em uso, formalizado na A04 e atualizado na A15 (15/12/2026).
 - **Implementação:**
   - modelo `infiltro.core.measurement.Measurement`;
   - validação estrutural em `infiltro.modules.distribution.gateway_receiver.GatewayReceiver`;
@@ -79,7 +79,12 @@ Exige `Content-Type: application/json`; caso contrário, responde `415`.
 | Mesma sequência com outros valores; ensaio encerrado; infiltrômetro ou gateway diferente do ensaio | `409` | `{"erro": "..."}` |
 | Ensaio inexistente | `404` | `{"erro": "Ensaio ou rota inexistente."}` |
 | Estrutura inválida | `400` | `{"erro": "<motivo>"}`, também registrado em log `WARNING` com infiltrômetro, ensaio e sequência, sem o payload completo |
+| `POST` de página de outra origem | `403` | `codigo: "origem_recusada"` |
+| Corpo acima de 64 KiB | `413` | `codigo: "corpo_muito_grande"` |
+| Falha ao gravar em disco | `503` | `codigo: "falha_de_armazenamento"`; nada foi confirmado, reenvie |
 | Erro inesperado | `500` | `{"erro": "Erro interno do servidor.", "codigo": "erro_interno"}` |
+
+Os corpos de `404` e `409` ganharam o campo `codigo` (`inexistente`, `conflito`, `ensaio_requer_intervencao`). O `400` continua com o corpo v0, só `erro`.
 
 As mensagens de `400` do v0 foram preservadas, por exemplo `"tempo_ms deve ser um inteiro não negativo."`. Quando há mais de um erro no payload, a verificação segue esta ordem e a resposta informa o primeiro encontrado:
 
@@ -112,4 +117,17 @@ As mensagens de `400` do v0 foram preservadas, por exemplo `"tempo_ms deve ser u
 | `recebido_em` | Horário local do servidor, ISO 8601 com fuso |
 | `gateway_id` | Fica no `.json`, não no CSV |
 
-As exportações simplificadas e o CSV geral estão definidos no ADR-0005 e serão implementados na A10 e na A11.
+Uma linha só está gravada quando termina em CRLF. Se o arquivo terminar numa linha incompleta, o servidor copia o original para `dados/_recuperacao/<ensaio_id>/` (com relatório `.json`) e retira apenas esse trecho (até 4 KiB). Qualquer outro defeito deixa o arquivo como está e o ensaio passa a recusar gravações (ADR-0008).
+
+## 6. Exportações (ADR-0005)
+
+| Arquivo | Rota | Colunas | Ordem |
+|---|---|---|---|
+| `<infiltrometro>_<ensaio>_simplificado.csv` | `GET /api/ensaios/<id>/csv` | `tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa` | `tempo_ms`, `sequencia` |
+| `campanha_<id>_geral.csv` | `GET /api/campanhas/<id>/csv` | `infiltrometro_id` e as três acima | infiltrômetro (ordem natural), ensaio (data de criação), `tempo_ms`, `sequencia` |
+| bruto | `GET /api/ensaios/<id>/csv?formato=bruto` | as gravadas | chegada |
+
+- Os valores saem com o mesmo texto do arquivo gravado, sem conversão.
+- Todos usam UTF-8 com BOM, `;`, ponto decimal e CRLF.
+- Cada arquivo é um *snapshot* do instante do pedido; no geral, todos os ensaios são fotografados juntos.
+- Ensaios no formato anterior ao v0 só têm o download bruto.

@@ -1,6 +1,6 @@
 # ADR-0010 — Tratamento de erros e logging
 
-- **Status:** Aprovada (15/12/2026): 503 para falha temporária de armazenamento e 500 para erros inesperados. Na A03 entrou o 500 em JSON na API; na A04, o 400 centralizado com log.
+- **Status:** Aprovada (15/12/2026): 503 para falha temporária de armazenamento e 500 para erros inesperados. Na A03 entrou o 500 em JSON na API; na A04, o 400 centralizado com log. Implementada (15/12/2026). Desvios: o `400` não leva `codigo`, para preservar o corpo v0; o arquivo de log rotativo opcional não foi implementado (o log vai para o terminal).
 - **Relacionados:** ADR-0008; A01 P-06 (sondagens P11, P17); plano A03, A09
 
 ## Contexto

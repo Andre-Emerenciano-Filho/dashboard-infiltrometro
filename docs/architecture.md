@@ -1,6 +1,6 @@
 # Arquitetura do proj_infiltro
 
-**Situação deste documento:** arquitetura **proposta** na atividade A02 (15/12/2026), aguardando aprovação do responsável. Nada do que está na seção 3 em diante foi implementado. O estado atual do código está descrito na seção 2 e, em detalhe, em [`validation/A01_RELATORIO_AUDITORIA.md`](validation/A01_RELATORIO_AUDITORIA.md). As decisões estão nos ADRs em [`adr/`](adr/README.md), todas com status **Proposta**.
+**Situação deste documento:** arquitetura aprovada em 15/12/2026 e **implementada até a A15**. As seções 2 a 8 foram escritas na A02 como proposta e são mantidas como registro do desenho; a §0 lista onde a implementação difere. O comportamento atual está no [README](../README.md) e no [contrato de dados](data_contract.md).
 
 | Categoria | Onde está |
 |---|---|
@@ -10,6 +10,20 @@
 | Decisões propostas | ADRs 0001–0012 |
 | Questões pendentes (hardware e equipe) | §9 |
 | Funcionalidades futuras | §8 (por etapa do plano) e F01 |
+
+---
+
+## 0. Implementado e desvios do desenho (A15)
+
+Módulos existentes: `core`, `modules/{gateway, devices, experiment, distribution, storage, export, dashboard}` e o frontend em `web/assets/js/` (`api`, `format`, `chart`, `controls`, `overview`, `device-view`).
+
+| Desenho (A02) | Implementação |
+|---|---|
+| `_campanhas/<id>.json` | `dados/_campanha-<id>.json` (a subpasta quebrava testes anteriores) |
+| `SessionCsvFile`, `SequenceIndex`, `TailRecovery` | `CsvRepository` e funções em `storage/recovery.py` |
+| Polling incremental na visão geral | Série completa a cada atualização (ver desempenho no README) |
+| Rotas `/painel/campanhas` | Não criadas; o painel usa `/painel/ensaios` e `/api/gateways/<id>/encerrar` |
+| Log rotativo opcional em arquivo | Não implementado |
 
 ---
 

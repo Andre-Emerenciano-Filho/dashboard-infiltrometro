@@ -1,6 +1,6 @@
 # Diagramas UML — proj_infiltro
 
-> ⚠️ **Arquitetura proposta (A02, 15/12/2026). Não representa a implementação atual.** Os diagramas descrevem a arquitetura alvo documentada em [`../architecture.md`](../architecture.md) e nos [ADRs](../adr/README.md). Todas as decisões estão em estado de proposta até a aprovação do responsável. O comportamento implementado hoje está descrito no [README principal](../../README.md) e na [auditoria A01](../validation/A01_RELATORIO_AUDITORIA.md).
+> Os diagramas representam a implementação de 15/12/2026 (A15), com dados simulados. Detalhes em [`../architecture.md`](../architecture.md), nos [ADRs](../adr/README.md) e no [README principal](../../README.md).
 
 ## Fontes e imagens
 
@@ -30,7 +30,7 @@ java -DPLANTUML_LIMIT_SIZE=12000 -jar "$J" -tpng -Sdpi=150 docs/uml/use_case.pum
 
 ## Casos de uso
 
-![Diagrama de casos de uso (arquitetura proposta)](use_case.svg)
+![Diagrama de casos de uso](use_case.svg)
 
 A fonte `use_case.puml` representa:
 
@@ -49,7 +49,7 @@ A fonte `use_case.puml` representa:
 
 ## Sequência
 
-![Diagrama de sequência (arquitetura proposta)](sequence.svg)
+![Diagrama de sequência](sequence.svg)
 
 A fonte `sequence.puml` cobre seis momentos:
 
@@ -69,11 +69,11 @@ A fonte `sequence.puml` cobre seis momentos:
 
 A coleta não depende do navegador.
 
-Os nomes de rotas novas, como `/painel/campanhas` e `/api/campanhas/<id>/csv`, são **propostas**. As rotas existentes não mudam.
+As rotas anteriores não mudaram; as de campanha são acréscimos.
 
 ## Notas de modelagem
 
 - Não há processamento científico das medições: sem cálculo, conversão, arredondamento ou interpolação.
 - Nomes de colunas e unidades são provisórios até a definição do hardware.
-- O campo legado `nivel_mm` não aparece nas visualizações nem nas exportações simplificadas propostas (ADR-0009).
+- O campo legado `nivel_mm` não aparece nas visualizações nem nas exportações simplificadas (ADR-0009).
 - Ao renderizar, manter SVG e PNG sincronizados com a fonte. O PNG deve ser gerado em resolução adequada para leitura.

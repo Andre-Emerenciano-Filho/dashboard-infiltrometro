@@ -1,6 +1,6 @@
 # ADR-0011 — Fronteira de rede e funcionamento offline
 
-- **Status:** Aprovada (15/12/2026), incluindo o `--host` configurável. Implementação na A14.
+- **Status:** Aprovada (15/12/2026), incluindo o `--host` configurável. Implementação na A14. Implementada (15/12/2026): `--host`, limite de 64 KiB, cabeçalhos, recusa de POST de outra origem (acréscimo ao desenho) e recusa de depuração exposta.
 - **Relacionados:** A01 P-13 e sondagem P15; `CLAUDE.md` §5; plano A03 e A14
 
 ## Contexto

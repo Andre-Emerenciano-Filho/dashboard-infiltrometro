@@ -1,6 +1,6 @@
 # ADR-0008 — Recuperação de arquivos CSV incompletos
 
-- **Status:** Aprovada (15/12/2026): recuperação com backup, logging e preservação dos registros íntegros. Implementação na A08, com testes de robustez na A14.
+- **Status:** Aprovada (15/12/2026): recuperação com backup, logging e preservação dos registros íntegros. Implementação na A08, com testes de robustez na A14. Implementada (15/12/2026): linha confirmada é a que termina em quebra de linha; só uma cauda de até 4 KiB é removida, após backup.
 - **Relacionados:** ADR-0004 e ADR-0010; A01 P-04 (sondagem P12), R02–R04
 
 ## Contexto

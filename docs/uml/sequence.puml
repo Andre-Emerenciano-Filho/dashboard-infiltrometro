@@ -1,12 +1,12 @@
 ' Diagrama de sequência — proj_infiltro
-' Status: ARQUITETURA PROPOSTA (A02, 15/12/2026), não implementada.
+' Status: implementado (A15, 15/12/2026), dados simulados.
 ' Fontes: docs/architecture.md §6 e ADRs 0002–0010.
 @startuml sequence
 skinparam shadowing false
 skinparam sequenceMessageAlign center
 autonumber
 
-title Sequência — campanha, ingestão e downloads (arquitetura proposta, A02)
+title Sequência — campanha, ingestão e downloads (A15)
 
 actor "Operador" as Op
 participant "Dashboard\n(navegador)" as UI
@@ -16,15 +16,15 @@ box "Servidor Flask (infiltro)" #F5F5F5
   participant "ExperimentManager" as EM
   participant "GatewayReceiver" as GR
   participant "DataRouter" as DR
-  participant "MeasurementRepository" as Repo
-  participant "CSVExporter" as Exp
+  participant "CsvRepository" as Repo
+  participant "CsvExporter" as Exp
 end box
 database "dados/\n<infiltrometro>/<ensaio>.csv" as FS
 
 == Início da campanha ==
 Op -> UI : iniciar campanha (gateway, infiltrômetros)
-UI -> Routes : POST /painel/campanhas
-Routes -> EM : start_campaign(gateway_id, device_ids)
+UI -> Routes : POST /painel/ensaios
+Routes -> EM : start_sessions(device_ids, gateway_id)
 loop para cada infiltrômetro
   EM -> EM : validar ID e ensaio ativo único
   alt já existe ensaio ativo
@@ -39,7 +39,7 @@ Routes --> UI : página da campanha
 
 == Coleta (independe do navegador) ==
 GW -> Routes : GET /api/gateways/<id>
-Routes -> EM : active_sessions(gateway_id)
+Routes -> EM : active_campaign(gateway_id)
 Routes --> GW : 200 ensaios_ativos
 loop leituras intercaladas de N infiltrômetros
   GW -> Routes : POST /api/medicoes (JSON)
@@ -47,15 +47,14 @@ loop leituras intercaladas de N infiltrômetros
   GR -> GR : validação estrutural\n(tipos, NaN/inf, IDs)
   alt payload inválido
     GR --> Routes : ValidationError
-    Routes --> GW : 400 payload_invalido (log WARNING)
+    Routes --> GW : 400 (log WARNING)
   else payload válido
-    GR -> DR : route(Measurement)
-    DR -> EM : resolver ensaio (infiltrômetro, campanha, gateway)
-    alt ensaio inexistente, encerrado ou vínculo incompatível
+    Routes -> DR : route(Measurement)
+        alt ensaio inexistente, encerrado ou vínculo incompatível
       DR --> Routes : NotFoundError / ConflictError
       Routes --> GW : 404 / 409
     else ensaio ativo
-      DR -> Repo : write(session, measurement)
+      DR -> Repo : receive(measurement)
       activate Repo
       Repo -> Repo : lock do ensaio;\nrecuperar cauda na 1ª abertura (ADR-0008)
       alt ensaio requer intervenção
@@ -83,8 +82,8 @@ loop leituras intercaladas de N infiltrômetros
 end
 
 == Visualização geral e individual ==
-UI -> Routes : GET /api/campanhas/<id> (polling)
-Routes -> Repo : resumos (cache por tamanho/mtime)
+UI -> Routes : GET /api/campanhas/<id>/medicoes (polling)
+Routes -> Exp : sessões da campanha
 Routes --> UI : estado de cada infiltrômetro
 UI -> Routes : GET /api/ensaios/<id>/medicoes
 Routes --> UI : medições (sem nivel_mm nas visões novas)
@@ -92,7 +91,7 @@ Routes --> UI : medições (sem nivel_mm nas visões novas)
 == Downloads durante a coleta ==
 Op -> UI : baixar CSV geral
 UI -> Routes : GET /api/campanhas/<id>/csv
-Routes -> Exp : general_csv(campanha)
+Routes -> Exp : general(campaign)
 Exp -> Repo : snapshot_many(ensaios)
 Repo -> Repo : locks em ordem de ensaio_id;\nregistrar committed_size; liberar
 Repo -> FS : ler cada arquivo até committed_size
@@ -103,15 +102,15 @@ Routes --> UI : arquivo campanha_<id>_geral.csv
 
 Op -> UI : baixar CSV individual
 UI -> Routes : GET /api/ensaios/<id>/csv?formato=simplificado
-Routes -> Exp : session_csv(ensaio, simplificado)
+Routes -> Exp : individual(session_id)
 Exp -> Repo : snapshot(ensaio)
 Exp --> Routes : tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa
 Routes --> UI : arquivo <infiltrometro>_<ensaio>_simplificado.csv
 
 == Encerramento ==
-Op -> UI : encerrar campanha
-UI -> Routes : POST /painel/campanhas/<id>/encerrar
-Routes -> EM : close_campaign(id)
+Op -> UI : encerrar os ensaios do gateway
+UI -> Routes : POST /api/gateways/<id>/encerrar
+Routes -> EM : close_gateway(gateway_id)
 EM -> FS : marcar ensaios encerrados e campanha (escrita atômica)
 Routes --> UI : campanha encerrada
 GW -> Routes : POST /api/medicoes (ensaio encerrado)

@@ -1,6 +1,6 @@
 # ADR-0009 — Compatibilidade com dados legados e retirada de `nivel_mm`
 
-- **Status:** Aprovada (15/12/2026). Contrato v0 formalizado na A04 (`docs/data_contract.md`).
+- **Status:** Aprovada (15/12/2026). Contrato v0 formalizado na A04 (`docs/data_contract.md`). Implementada nas visualizações e exportações (15/12/2026). A simulação disparada pelo painel ainda grava `nivel_mm`, porque testes anteriores dependem disso.
 - **Relacionados:** ADR-0003, ADR-0005; A01 P-11, R08; plano A04, A08, A13
 
 ## Contexto

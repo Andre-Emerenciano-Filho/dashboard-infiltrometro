@@ -1,5 +1,5 @@
 ' Diagrama de casos de uso — proj_infiltro
-' Status: ARQUITETURA PROPOSTA (A02, 15/12/2026), não implementada.
+' Status: implementado (A15, 15/12/2026), dados simulados.
 ' Fontes: docs/architecture.md e ADRs 0002–0011.
 @startuml use_case
 !pragma layout smetana
@@ -8,7 +8,7 @@ skinparam shadowing false
 skinparam packageStyle rectangle
 skinparam actorStyle awesome
 
-title Casos de uso — proj_infiltro (arquitetura proposta, A02)
+title Casos de uso — proj_infiltro (A15)
 
 actor "Operador" as Operador
 actor "ESP32 principal\n(gateway)" as Gateway

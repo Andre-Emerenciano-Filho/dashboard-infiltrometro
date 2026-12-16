@@ -1,6 +1,6 @@
 # ADR-0005 — Formatos de armazenamento e exportação
 
-- **Status:** Aprovada com ajuste (15/12/2026): o CSV geral é ordenado por `infiltrometro_id`, `tempo_ms` e `sequencia` (ver Decisão). Implementação na A10 e na A11.
+- **Status:** Aprovada com ajuste (15/12/2026): o CSV geral é ordenado por `infiltrometro_id`, `tempo_ms` e `sequencia` (ver Decisão). Implementação na A10 e na A11. Implementada (15/12/2026). Ressalva: quando um infiltrômetro tem mais de um ensaio na mesma campanha, o geral ordena por infiltrômetro, ensaio (data de criação), `tempo_ms` e `sequencia`, para não intercalar repetições cujo relógio recomeça em zero.
 - **Relacionados:** ADR-0004 e ADR-0009; A01 P-02, R08 e R09; plano A04, A10 e A11
 
 ## Contexto

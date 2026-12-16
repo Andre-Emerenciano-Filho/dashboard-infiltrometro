@@ -26,15 +26,15 @@ Estados: `[ ]` pendente, `[~]` em andamento, `[x]` concluído com evidência, `[
 | A04 | Contrato de dados e compatibilidade | A02, A03 | [x] aceita pelo responsável ao autorizar a continuidade em 15/12/2026 |
 | A05 | Gateway mockado único | A04 | [x] aceita pelo responsável em 15/12/2026 |
 | A06 | Registro e identificação de equipamentos | A04 | [x] aceita pelo responsável em 15/12/2026 |
-| A07 | Campanha e sessões de coleta | A06 | [~] critérios atendidos; aguardando revisão do responsável |
-| A08 | Persistência individual e histórico | A04, A07 | [ ] |
-| A09 | Recepção e distribuição | A05, A06, A07, A08 | [ ] |
-| A10 | Consolidação e CSV geral | A08, A09 | [ ] |
-| A11 | Exportações e API | A09, A10 | [ ] |
-| A12 | Dashboard geral | A11 | [ ] |
-| A13 | Dashboard individual | A11 | [ ] |
-| A14 | Integração, robustez e testes offline | A12, A13 | [ ] |
-| A15 | Documentação, reprodução e entrega MVP | A14 | [ ] |
+| A07 | Campanha e sessões de coleta | A06 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
+| A08 | Persistência individual e histórico | A04, A07 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
+| A09 | Recepção e distribuição | A05, A06, A07, A08 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
+| A10 | Consolidação e CSV geral | A08, A09 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
+| A11 | Exportações e API | A09, A10 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
+| A12 | Dashboard geral | A11 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
+| A13 | Dashboard individual | A11 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
+| A14 | Integração, robustez e testes offline | A12, A13 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
+| A15 | Documentação, reprodução e entrega MVP | A14 | [x] concluída com evidência em 15/12/2026; aprovação por etapa dispensada pelo responsável |
 | F01 | Integração física ESP32 | A15, aprovação e contrato hardware | [ ] fora do MVP |
 
 A12 e A13 podem avançar em paralelo após API estável; A05 e A06 também. Se uma função existente já satisfaz critérios, comprová-la e reaproveitá-la em vez de reescrever. Documentação acompanha todas as etapas; A15 é revisão final, não início da documentação.
@@ -87,52 +87,60 @@ A12 e A13 podem avançar em paralelo após API estável; A05 e A06 também. Se u
 - **Skills:** TDD, code review, proj_infiltro-docs.
 
 ### A08 — Persistência individual e histórico
-- [ ] Encapsular armazenamento por equipamento/ensaio/campanha; manter legado acessível. Preservar escrita incremental e confirmação durável, tratamento de duplicata e conflito após reinício, isolamento de dados e bloqueios de escrita.
-- [ ] Especificar CSV de exportação individual com três grandezas; preservar metadados técnicos necessários no armazenamento/arquivo auxiliar. Proteger caminhos e testar falha de disco, reenvio concorrente e reinício.
+- [x] Encapsular armazenamento por equipamento/ensaio/campanha; manter legado acessível. Preservar escrita incremental e confirmação durável, tratamento de duplicata e conflito após reinício, isolamento de dados e bloqueios de escrita.
+- [x] Especificar CSV de exportação individual com três grandezas; preservar metadados técnicos necessários no armazenamento/arquivo auxiliar. Proteger caminhos e testar falha de disco, reenvio concorrente e reinício.
+- Evidência (15/12/2026): `infiltro/modules/storage/`, `tests/storage/` (17). Detalhes em `docs/validation/A08_A15_RELATORIO.md`.
 - **Aceite:** gravações corretas em diretório temporário de teste, sem perda silenciosa ou mistura; histórico legível; dados não dependem da página aberta.
 - **Skills:** TDD, systematic-debugging, code review, verification-before-completion.
 
 ### A09 — Recepção e distribuição
-- [ ] Refatorar `GatewayReceiver` e `DataRouter` para validar estrutura, resolver ID/campanha, dirigir ao repositório e atualizar leitura para consumo da dashboard; manter HTTP separado da regra de negócio.
-- [ ] Integrar A05–A08 com testes de medições intercaladas, inválidas, equipamento desconhecido, duplicatas, conflitos, falha de I/O e encerramento concorrente. Não confirmar gravação que não aconteceu.
+- [x] Refatorar `GatewayReceiver` e `DataRouter` para validar estrutura, resolver ID/campanha, dirigir ao repositório e atualizar leitura para consumo da dashboard; manter HTTP separado da regra de negócio.
+- [x] Integrar A05–A08 com testes de medições intercaladas, inválidas, equipamento desconhecido, duplicatas, conflitos, falha de I/O e encerramento concorrente. Não confirmar gravação que não aconteceu.
+- Evidência (15/12/2026): `DataRouter`, `tests/distribution/test_data_router.py` (7). Detalhes em `docs/validation/A08_A15_RELATORIO.md`.
 - **Aceite:** mesma API para mock/futuro hardware; uma medição válida persistida uma única vez no instrumento correto; falhas isoladas e rastreáveis.
 - **Skills:** TDD, systematic-debugging, code review, verification-before-completion.
 
 ### A10 — Consolidação e CSV geral
-- [ ] Consolidar todos os instrumentos da campanha, incluir `infiltrometro_id` e as três grandezas; preservar precisão e ordem documentada. Preferir gerar snapshot geral a partir dos CSVs individuais persistidos (ADR A02); materializar se necessário para download.
-- [ ] Se ambos forem mantidos fisicamente, implementar reconciliação e testes de falha parcial. Não duplicar linhas em reenvio, não interpolar, não misturar campanhas.
+- [x] Consolidar todos os instrumentos da campanha, incluir `infiltrometro_id` e as três grandezas; preservar precisão e ordem documentada. Preferir gerar snapshot geral a partir dos CSVs individuais persistidos (ADR A02); materializar se necessário para download.
+- [x] Se ambos forem mantidos fisicamente, implementar reconciliação e testes de falha parcial. Não duplicar linhas em reenvio, não interpolar, não misturar campanhas.
+- Evidência (15/12/2026): `CsvExporter.general`, `tests/export/`. Detalhes em `docs/validation/A08_A15_RELATORIO.md`.
 - **Aceite:** em snapshot comum, número de linhas geral = soma dos individuais; para cada ID, projeção geral = individual; testes de concorrência, histórico e campanha vazia.
 - **Skills:** TDD, code review, verification-before-completion, proj_infiltro-docs.
 
 ### A11 — Exportações e API
-- [ ] Implementar/refatorar exportador geral e individual, rotas HTTP e controllers; preservar rotas antigas úteis ou documentar adaptação. Disponibilizar downloads independentes da visualização.
-- [ ] Definir nome de arquivo, MIME, delimitador/encoding (legado UTF-8 BOM e `;`), respostas para dados vazios/ID inválido/ausente e snapshot durante coleta; testar path traversal.
+- [x] Implementar/refatorar exportador geral e individual, rotas HTTP e controllers; preservar rotas antigas úteis ou documentar adaptação. Disponibilizar downloads independentes da visualização.
+- [x] Definir nome de arquivo, MIME, delimitador/encoding (legado UTF-8 BOM e `;`), respostas para dados vazios/ID inválido/ausente e snapshot durante coleta; testar path traversal.
+- Evidência (15/12/2026): rotas `/api/ensaios/<id>/csv` e `/api/campanhas/...`, `tests/export/`. Detalhes em `docs/validation/A08_A15_RELATORIO.md`.
 - **Aceite:** downloads corretos no navegador e via API, históricos e arquivos não trocados; testes de integração e exemplos documentados.
 - **Skills:** TDD, webapp-testing, verification-before-completion, proj_infiltro-docs.
 
 ### A12 — Dashboard geral
-- [ ] Exibir gateway, lista de N infiltrômetros, duas pressões, tempo e estados; comparação visual sem agregação científica ou transformação de valores. Disponibilizar download geral e navegação individual.
-- [ ] Modularizar JS (API, gráfico, lista, controles, inicialização); preservar SVG local ou equivalente leve, sem CDN.
+- [x] Exibir gateway, lista de N infiltrômetros, duas pressões, tempo e estados; comparação visual sem agregação científica ou transformação de valores. Disponibilizar download geral e navegação individual.
+- [x] Modularizar JS (API, gráfico, lista, controles, inicialização); preservar SVG local ou equivalente leve, sem CDN.
+- Evidência (15/12/2026): visão geral em `/painel`, `web/assets/js/`, `tests/dashboard/` e verificação no navegador. Detalhes em `docs/validation/A08_A15_RELATORIO.md`.
 - **Aceite:** visão geral atualiza sem recarregar toda a página; instrumentos distintos e dados simulados identificados; download correto; estados vazio/erro/offline testados.
 - **Skills:** frontend-design se necessário, webapp-testing, verification-before-completion, proj_infiltro-docs.
 
 ### A13 — Dashboard individual
-- [ ] Preservar seleção/troca de equipamento, duas pressões e tempo, histórico, tabela e gráficos; remover nível das novas visualizações; disponibilizar CSV individual.
-- [ ] Evitar que respostas assíncronas de um dispositivo substituam a visualização de outro; navegação não interrompe coleta.
+- [x] Preservar seleção/troca de equipamento, duas pressões e tempo, histórico, tabela e gráficos; remover nível das novas visualizações; disponibilizar CSV individual.
+- [x] Evitar que respostas assíncronas de um dispositivo substituam a visualização de outro; navegação não interrompe coleta.
+- Evidência (15/12/2026): `/painel/infiltrometros/<id>` sem nível nas visões novas; verificação no navegador. Detalhes em `docs/validation/A08_A15_RELATORIO.md`.
 - **Aceite:** alternar entre 2+ instrumentos sem mistura; CSV selecionado corresponde ao ID e sessão; nenhum efeito sobre outros instrumentos; teste de navegador.
 - **Skills:** webapp-testing, frontend-design se necessário, verification-before-completion, proj_infiltro-docs.
 
 ### A14 — Integração, robustez e testes offline
-- [ ] Executar suíte unitária, integração Flask, Ruff e testes reais de navegador. Simular N=1, 2, 4 e 5+, envio intercalado, perda/reenvio, pacote inválido, reinício, falha de disco, dispositivo offline, downloads durante/ao fim, histórico e ausência de navegador.
-- [ ] Testar execução com internet desligada após instalação (ou ambiente de rede isolada verificável), assets locais e consistência geral × individuais. Medir desempenho apenas com procedimento documentado, sem meta arbitrária não acordada.
-- [ ] Revisar código, segurança local, dependências, logs e riscos; registrar falhas e corrigi-las sem regressões.
+- [x] Executar suíte unitária, integração Flask, Ruff e testes reais de navegador. Simular N=1, 2, 4 e 5+, envio intercalado, perda/reenvio, pacote inválido, reinício, falha de disco, dispositivo offline, downloads durante/ao fim, histórico e ausência de navegador.
+- [x] Testar execução com internet desligada após instalação (ou ambiente de rede isolada verificável), assets locais e consistência geral × individuais. Medir desempenho apenas com procedimento documentado, sem meta arbitrária não acordada.
+- [x] Revisar código, segurança local, dependências, logs e riscos; registrar falhas e corrigi-las sem regressões.
+- Evidência (15/12/2026): `tests/integration/`, `security.py`, `--host`, execução com rede isolada. Detalhes em `docs/validation/A08_A15_RELATORIO.md`.
 - **Aceite:** testes necessários aprovados e evidências registradas; lacunas de ambiente claramente bloqueadas; nenhuma alegação de teste físico.
 - **Skills:** systematic-debugging, webapp-testing, requesting-code-review, verification-before-completion, proj_infiltro-docs.
 
 ### A15 — Documentação, reprodução e entrega MVP
-- [ ] Revisar README como documento central; atualizar arquitetura, contrato, fontes UML, ADRs, histórico de alterações, instruções Linux, limitações e referência BEST. Conferir exemplos e links.
-- [ ] Registrar procedimento de reprodução, versões, commit, testes e artefatos simulados em `docs/validation/`; confirmar autores, licença e metadados antes de `CITATION.cff` e eventual release/DOI. Não publicar automaticamente.
-- [ ] Reproduzir instalação e uso desde clone limpo quando viável; relatar o que foi/ não foi testado; preparar evidências para artigo (sem redigir resultados fictícios).
+- [x] Revisar README como documento central; atualizar arquitetura, contrato, fontes UML, ADRs, histórico de alterações, instruções Linux, limitações e referência BEST. Conferir exemplos e links.
+- [x] Registrar procedimento de reprodução, versões, commit, testes e artefatos simulados em `docs/validation/`; confirmar autores, licença e metadados antes de `CITATION.cff` e eventual release/DOI. Não publicar automaticamente.
+- [x] Reproduzir instalação e uso desde clone limpo quando viável; relatar o que foi/ não foi testado; preparar evidências para artigo (sem redigir resultados fictícios).
+- Evidência (15/12/2026): README, contrato, arquitetura, ADRs, UML, CHANGELOG, reprodução em clone limpo. Detalhes em `docs/validation/A08_A15_RELATORIO.md`.
 - **Aceite:** documentação coerente com versão entregue, ambos os CSVs reproduzíveis, requisitos MVP verificados e pendências de hardware listadas; revisão do responsável.
 - **Skills:** proj_infiltro-docs, requesting-code-review, verification-before-completion.
 
@@ -284,6 +292,20 @@ Evidências (caminhos): docs/validation/A07_RELATORIO_CAMPANHAS.md
 Regressões / riscos / bloqueios: primeira versão (subpasta dados/_campanhas/) quebrou 2 testes originais (dados/ só com pastas de equipamento; ordem dos IDs na mensagem 409); resolvido no código, sem alterar os testes originais; um teste da A06 foi ajustado para ignorar arquivos; riscos no relatório
 README e documentação atualizados: campanha, 409, estrutura, testes, contrato, ADR-0003, 0006 e 0007, status
 Próxima atividade desbloqueada: A08, somente após autorização expressa. Não iniciada
+```
+
+### Registro A07 a A15 — conclusão (15/12/2026)
+
+```text
+Atividade: A08–A15 (e encerramento da A07)
+Data / branch: 15/12/2026 / main
+Status anterior → novo: A07 [~] → [x]; A08–A15 [ ] → [x]. O responsável dispensou a aprovação por etapa em 15/12/2026
+Skills usadas: test-driven-development, verification-before-completion, proj_infiltro-docs, xlsx; revisão do diff feita pelo próprio agente (sem subagente revisor); webapp-testing aplicado pelo navegador embutido (Playwright não instalado)
+Arquivos / decisões / comandos / resultados: docs/validation/A08_A15_RELATORIO.md
+Falhas e correções: docs/validation/REGISTRO_FALHAS_A08_A15.md
+Regressões / riscos / bloqueios: mudanças visíveis no CHANGELOG; nada validado em hardware
+Pendências do responsável: licença, autores, CITATION.cff, decisões de hardware (seção 7)
+Próxima atividade: F01, somente com aprovação expressa. Não iniciada
 ```
 
 ### Registro — planilha de acompanhamento (15/12/2026)
