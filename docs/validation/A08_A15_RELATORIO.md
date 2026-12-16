@@ -40,8 +40,10 @@ Detalhes em [`REGISTRO_FALHAS_A08_A15.md`](REGISTRO_FALHAS_A08_A15.md).
 | `unshare -rn sh -c 'ip link set lo up && .venv/bin/python -m pytest -q'` (sem rota externa) | 298 passed (antes do teste de arquivo defeituoso) |
 | `iniciar_painel.py --host <IP local>` | responde no IP informado e não em `127.0.0.1` |
 | `python -m pip check` | No broken requirements found |
+| `Plano_Infiltrometros.xlsx`, recálculo no LibreOffice | sem erros de fórmula |
 | PlantUML local `-checkonly`, `-tsvg`, `-tpng` | sem erros |
-| Clone limpo + `./preparar.sh` + testes | ver abaixo |
+| Clone limpo (commit `6ca6de5`): `./preparar.sh`, testes, Ruff | 299 passed; Ruff limpo |
+| No mesmo clone: simulador com 3 instrumentos e 4 leituras; CSV geral e individual por HTTP | geral com 12 linhas de dados; individual de `INF-02` igual à projeção do geral |
 
 ## Desempenho
 
@@ -54,6 +56,7 @@ Revisão feita pelo próprio agente (sem revisor independente). Os três `except
 ## Limitações e riscos
 
 - Sem testes automatizados de navegador (Playwright não instalado).
+- Os downloads foram conferidos por HTTP e pelos links na página, não pelo clique no navegador.
 - Os cenários de CSV geral vazio e de tema claro não foram conferidos visualmente.
 - A visão geral transfere a série inteira a cada atualização.
 - Proteção por origem não é autenticação; sem HTTPS.
