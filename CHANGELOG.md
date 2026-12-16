@@ -1,5 +1,9 @@
 # Changelog
 
+## Não lançado — Repositório só com o necessário (16/12/2026)
+
+- Instruções do agente, planos de atividades e relatórios de validação deixaram de ser versionados.
+
 ## Não lançado — Pastas de documentação (16/12/2026)
 
 - `docs/validation/` agrupada por plano e auditorias; guia e contrato de integração em `docs/integracao/`; material do agente em `docs/agente/`. Nenhum arquivo apagado; código e lançadores não mudaram.

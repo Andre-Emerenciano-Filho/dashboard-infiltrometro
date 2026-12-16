@@ -10,3 +10,12 @@ dados/
 proj_infiltro_Claude_Code_com_UML/
 proj_infiltro_Claude_Code_com_UML.zip
 .ruff_cache/
+
+# Só na máquina de trabalho: instruções do agente, planos e relatórios (não são necessários ao sistema)
+/CLAUDE.md
+/.claude/
+/docs/agente/
+/docs/SETUP_SKILLS.md
+/docs/PLANO_*.md
+/docs/Plano_Infiltrometros.xlsx
+/docs/validation/
