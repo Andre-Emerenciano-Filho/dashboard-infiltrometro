@@ -100,7 +100,7 @@ As mensagens de `400` do v0 foram preservadas, por exemplo `"tempo_ms deve ser u
 ## 4. `nivel_mm` e compatibilidade (ADR-0009)
 
 - **Contrato v0:** continua aceitando `nivel_mm` opcional, para não quebrar clientes. Se o campo vier, é gravado na coluna existente; se não vier, a coluna fica vazia.
-- **Novas coletas:** não devem enviar `nivel_mm`. Desde a A05 o gateway simulado (`MockGateway` com `SyntheticSeries`, usado pela linha de comando) não o envia. A simulação do painel e as funções legadas de `simulador.py` ainda o geram, porque o painel mostra o gráfico de nível até a A12/A13 e testes atuais as usam. A remoção nas visualizações e a ausência nas exportações simplificadas acontecem na A11, A12 e A13.
+- **Novas coletas:** não devem enviar `nivel_mm`. Desde a B01, nenhuma simulação (painel ou linha de comando, inclusive `--sem-gateway`) o envia. Só a função legada `leitura_simulada`, usada por testes de compatibilidade, ainda o gera.
 - **Contrato v1, sem o campo:** depende do contrato de hardware e não existe ainda.
 - **Dados históricos:** nunca são apagados nem regravados. O formato anterior ao v0 (`dados/<ensaio_id>.csv` com `sequencia;tempo_ms;nivel_mm`) continua legível e baixável, e recusa novas medições.
 
@@ -131,3 +131,18 @@ Uma linha só está gravada quando termina em CRLF. Se o arquivo terminar numa l
 - Todos usam UTF-8 com BOM, `;`, ponto decimal e CRLF.
 - Cada arquivo é um *snapshot* do instante do pedido; no geral, todos os ensaios são fotografados juntos.
 - Ensaios no formato anterior ao v0 só têm o download bruto.
+
+## 7. Filtro por origem (B02)
+
+`GET /api/campanhas`, `/api/infiltrometros` e `/api/gateways` aceitam `?origem=simulado|equipamento`, sem mudar a resposta quando o parâmetro falta. Com o filtro, `/api/gateways` acrescenta `estado_coleta` (texto exibido no painel).
+
+**Origem confirmada:** um ensaio aberto sem `origem` é gravado como `equipamento` (padrão v0) e tratado como coleta real; o servidor não distingue o valor declarado do padrão. Ensaios sem origem gravada são “não identificados” e não entram em nenhum dos filtros.
+
+## 8. Consulta incremental (B03)
+
+`GET /api/ensaios/<id>/medicoes?limite=&desde=<cursor>` e `GET /api/campanhas/<id>/medicoes?limite=&desde=<ensaio_id>:<cursor>` (um `desde` por ensaio). `limite` vai de 1 a 5000. Cada série volta com `cursor`, `total` (linhas no arquivo) e `reiniciar` (o cursor enviado não confere; a série vem do início). O cursor segue a ordem de chegada, não `tempo_ms` nem `sequencia`, e deve ser tratado como opaco. Sem parâmetros, a resposta é a série completa.
+
+## 9. Ensaios que requerem intervenção (B04)
+
+Um ensaio com metadados ilegíveis ou linha defeituosa volta com `defeito` (texto) em `GET /api/ensaios/<id>/medicoes` e na visão da campanha; valores ilegíveis saem como o texto gravado. Novas leituras recebem `409 ensaio_requer_intervencao`. O CSV geral da campanha recusa (`409`) enquanto houver linha defeituosa; com metadados ilegíveis o ensaio perde o vínculo com a campanha e fica fora dele.
+

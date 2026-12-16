@@ -7,6 +7,7 @@ a fonte de verdade são os metadados dos ensaios. Este módulo só lê o armazen
 
 import csv
 import logging
+import math
 import re
 from collections.abc import Iterable
 from datetime import datetime
@@ -52,14 +53,17 @@ class DeviceManager:
     """Lista e descreve infiltrômetros e gateways, isolando o estado de cada um."""
 
     def __init__(self, repository: SessionRepository, known_devices: Iterable[str] = (),
-                 known_gateways: Iterable[str] = (), tail_size: int = 6):
+                 known_gateways: Iterable[str] = (), tail_size: int = 6, origin: str | None = None):
+        """Com ``origin``, só os ensaios dessa origem contam (ambientes real e simulado, B02)."""
         self._repo = repository
         self._known_devices = tuple(d for d in known_devices if is_valid_device_id(d))
         self._known_gateways = tuple(g for g in known_gateways if is_valid_gateway_id(g))
         self._tail_size = tail_size
+        self._origin = origin
 
     def _sessions(self) -> list[dict[str, Any]]:
-        return [s for s in self._repo.historico() if s["infiltrometro_id"]]
+        return [s for s in self._repo.historico()
+                if s["infiltrometro_id"] and (self._origin is None or s["origem"] == self._origin)]
 
     def device(self, device_id: Any, now: datetime | None = None) -> Device:
         """Infiltrômetro com qualquer ID válido (vazio se ainda não tem ensaios)."""
@@ -108,7 +112,7 @@ class DeviceManager:
             return estado
         try:
             linhas = self._repo.cauda(session["id"], self._tail_size)
-        except (OSError, ValueError, csv.Error) as erro:
+        except (OSError, ValueError, csv.Error) as erro:  # inclui texto ilegível
             logger.warning("Estado do infiltrômetro %s indisponível: falha ao ler o ensaio %s (%s)",
                            device_id, session["id"], erro)
             return {**estado, "diagnostico": "Falha ao ler as últimas leituras do ensaio."}
@@ -124,6 +128,7 @@ class DeviceManager:
             return {**estado, "diagnostico": "Últimas linhas do ensaio sem horário de recebimento válido."}
         try:
             nivel = float(linhas[-1].get("nivel_mm") or "") if linhas[-1].get("nivel_mm") else None
+            nivel = nivel if nivel is None or math.isfinite(nivel) else None
         except ValueError:
             nivel = None
         return {**connection_status.compute(horarios, now), "ultimo_nivel_mm": nivel}

@@ -1,0 +1,55 @@
+{
+  "instrumentos": 12,
+  "segundos": 60,
+  "duracao_s": 60.1,
+  "emitidas": 720,
+  "confirmadas": 720,
+  "lacunas_provocadas": 0,
+  "envio": {
+    "tentativas": 981,
+    "gravada": 720,
+    "duplicada": 13,
+    "sem_conexao": 248,
+    "erro_http": 0,
+    "atrasadas": 17,
+    "transmissao_perdida": 6,
+    "confirmacao_perdida": 13
+  },
+  "servidor_fora_s": 6.2,
+  "latencia_post_ms": {
+    "n": 733,
+    "mediana": 2.0,
+    "p95": 2.9,
+    "max": 31.5
+  },
+  "latencia_consulta_1000_ms": {
+    "n": 12,
+    "mediana": 6.7,
+    "p95": 11.9,
+    "max": 29.0
+  },
+  "resposta_no_navegador_kib": {
+    "n": 13,
+    "mediana": 7.8,
+    "p95": 26.4,
+    "max": 73.6
+  },
+  "memoria_servidor_kib": {
+    "inicio": 41964,
+    "max": 42928,
+    "fim": 42928
+  },
+  "downloads_durante_gravacao": 4,
+  "problemas_download": [],
+  "erros_pagina": [],
+  "tamanhos": {
+    "csv_geral_kib": 20.9
+  },
+  "verificacoes": {
+    "confirmado_igual_gravado": true,
+    "sem_duplicatas": true,
+    "geral_igual_individuais": true,
+    "lacunas_iguais_as_provocadas": true,
+    "tela_igual_ao_confirmado": true
+  }
+}

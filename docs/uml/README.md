@@ -1,6 +1,6 @@
 # Diagramas UML — proj_infiltro
 
-> Os diagramas representam a implementação de 15/12/2026 (A15), com dados simulados. Detalhes em [`../architecture.md`](../architecture.md), nos [ADRs](../adr/README.md) e no [README principal](../../README.md).
+> Os diagramas representam a implementação de 15/12/2026 (Plano B), com dados simulados. Detalhes em [`../architecture.md`](../architecture.md), nos [ADRs](../adr/README.md) e no [README principal](../../README.md).
 
 ## Fontes e imagens
 
@@ -43,7 +43,7 @@ A fonte `use_case.puml` representa:
   - rejeição com erro (400, 404, 409, 415 e 503);
   - recuperação de cauda incompleta ou bloqueio do ensaio.
 - **Visualização e exportação.**
-  - Visão geral e visão individual.
+  - Visão geral e visão individual, no ambiente real ou simulado, com aviso dos ensaios que requerem intervenção.
   - Histórico, inclusive de dados legados.
   - Downloads do CSV individual simplificado, do CSV geral da campanha e do CSV bruto. Os dois primeiros incluem a consolidação em snapshot consistente.
 
@@ -63,7 +63,7 @@ A fonte `sequence.puml` cobre seis momentos:
   - mesma sequência com valores diferentes → 409;
   - falha de I/O → 503, com reenvio seguro;
   - gravação durável → 201 `gravada`.
-- **Visualização geral e individual.**
+- **Visualização geral e individual,** por ambiente (real ou simulado) e com consulta incremental.
 - **Downloads durante a coleta,** com o snapshot consistente do ADR-0004.
 - **Encerramento da campanha,** após o qual uma leitura tardia recebe 409.
 

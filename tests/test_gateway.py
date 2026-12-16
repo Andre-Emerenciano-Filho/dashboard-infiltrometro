@@ -11,7 +11,7 @@ import pytest
 import app
 from armazenamento import EnsaiosCSV
 from selecao import SelecaoInvalida, selecionar_gateway
-from simulador import GATEWAYS, INFILTROMETROS, leitura_simulada, nivel_simulado
+from simulador import GATEWAYS, INFILTROMETROS, leitura_simulada
 
 RAIZ = Path(__file__).resolve().parent.parent
 ESP = GATEWAYS[0]
@@ -75,12 +75,16 @@ def test_simulacao_usa_uma_esp_e_mantem_dados_separados(cliente, dados, quantida
     for infiltrometro in escolhidos:
         ensaio, linhas = _linhas(dados, infiltrometro)
         assert {r["infiltrometro_id"] for r in linhas} == {infiltrometro}
-        assert [float(r["nivel_mm"]) for r in linhas] == [nivel_simulado(s, infiltrometro) for s in range(1, 6)]
+        assert {r["nivel_mm"] for r in linhas} == {""}
+        assert [float(r["pressao_ar_kpa"]) for r in linhas] == [
+            leitura_simulada(infiltrometro, "", s, 0)["pressao_ar_kpa"] for s in range(1, 6)]
         assert dados.consultar(ensaio)["gateway_id"] == ESP
     (esp,) = cliente.get("/api/gateways").json["gateways"]
     assert esp["gateway_id"] == ESP and esp["online"] and esp["simulado"]
     assert esp["infiltrometros"] == list(escolhidos) and esp["ensaios_ativos"] == []
-    pagina = cliente.get("/painel").text
+    real = cliente.get("/painel").text
+    assert "Aguardando equipamento" in real and f"Repassa {quantidade} infiltrômetro" not in real
+    pagina = cliente.get("/painel/simulado").text
     assert "Gateway · ESP" in pagina and f"Repassa {quantidade} infiltrômetro" in pagina
     assert f"via {ESP}" in pagina  # cartões dos infiltrômetros mostram por onde chegam
     individual = cliente.get(f"/painel/infiltrometros/{escolhidos[-1]}").text

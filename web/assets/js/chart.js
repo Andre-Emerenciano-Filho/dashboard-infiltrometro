@@ -8,7 +8,7 @@ export function classeDeCor(indice) {
 }
 
 export function pontos(medicoes, campo) {
-  return medicoes.filter((m) => m[campo] !== null && m.tempo_ms !== null)
+  return medicoes.filter((m) => Number.isFinite(m[campo]) && Number.isFinite(m.tempo_ms))
     .map((m) => [m.tempo_ms / 1000, m[campo]])
     .sort((a, b) => a[0] - b[0]);
 }

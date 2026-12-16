@@ -10,7 +10,7 @@ async function executar(botao, rota, destino) {
     window.location.assign(destino);
     window.location.reload();
   } catch (erro) {
-    aviso.textContent = "Confira o servidor. " + erro.message;
+    aviso.textContent = "⚠ Confira o servidor. " + erro.message;
     botao.disabled = false;
   }
 }
@@ -18,7 +18,8 @@ async function executar(botao, rota, destino) {
 export function iniciarControles() {
   for (const botao of document.querySelectorAll(".encerrar-gateway")) {
     botao.addEventListener("click", () => executar(botao,
-      "/api/gateways/" + encodeURIComponent(botao.dataset.gateway) + "/encerrar", "/painel#controle"));
+      "/api/gateways/" + encodeURIComponent(botao.dataset.gateway) + "/encerrar",
+      window.location.pathname + "#controle"));
   }
   const um = document.querySelector("#encerrar");
   um?.addEventListener("click", () => {

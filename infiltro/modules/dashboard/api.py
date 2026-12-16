@@ -6,11 +6,13 @@ traduzem HTTP. Contrato documentado em docs/data_contract.md.
 
 import logging
 
+import math
 from io import BytesIO
 
 from flask import Blueprint, abort, request, send_file
 
 from infiltro.modules.dashboard.pages import unidade_ou_404
+from infiltro.modules.dashboard import environments, incremental
 from infiltro.modules.dashboard.runtime import runtime
 from infiltro.core.exceptions import ValidationError
 from infiltro.modules.devices.device import natural_key
@@ -33,6 +35,8 @@ def medicao_json(linha):
     """
     convertida = {}
     for campo, valor in linha.items():
+        if campo is None:  # colunas a mais numa linha defeituosa: ficam só no arquivo
+            continue
         if campo in ("sequencia", "tempo_ms"):
             tipo = int
         elif campo in ("pressao_ar_kpa", "pressao_coluna_agua_kpa", "nivel_mm"):
@@ -42,14 +46,24 @@ def medicao_json(linha):
             continue
         try:
             convertida[campo] = tipo(valor) if valor not in ("", None) else None
-        except ValueError:
+            if convertida[campo] is not None and not math.isfinite(convertida[campo]):
+                convertida[campo] = valor  # "nan" e "inf" não são medições nem JSON válido
+        except (ValueError, OverflowError):
             convertida[campo] = valor
     return convertida
 
 
+def _origem_pedida() -> str | None:
+    """Filtro opcional ``?origem=`` (aditivo, B02); sem ele a resposta é a do contrato v0."""
+    origem = request.args.get("origem")
+    if origem is not None and environments.by_origin(origem) is environments.UNKNOWN:
+        raise ValidationError("origem deve ser simulado ou equipamento.")
+    return origem
+
+
 @bp.get("/infiltrometros")
 def listar_infiltrometros():
-    return {"infiltrometros": [d.to_summary() for d in runtime().devices.list_devices()]}
+    return {"infiltrometros": [d.to_summary() for d in runtime().devices_of(_origem_pedida()).list_devices()]}
 
 
 @bp.get("/infiltrometros/<infiltrometro>")
@@ -61,7 +75,12 @@ def detalhar_infiltrometro(infiltrometro):
 
 @bp.get("/gateways")
 def listar_gateways():
-    return {"gateways": runtime().devices.list_gateways()}
+    origem = _origem_pedida()
+    gateways = runtime().devices_of(origem).list_gateways()
+    if origem is None:
+        return {"gateways": gateways}
+    estado = environments.collection_state(environments.by_origin(origem), gateways)
+    return {"gateways": gateways, "estado_coleta": estado}
 
 
 @bp.get("/gateways/<gateway>")
@@ -95,7 +114,29 @@ def encerrar_gateway(gateway):
 def medicoes(identificador):
     ensaio = runtime().storage.consultar(identificador)
     return {**{k: v for k, v in ensaio.items() if k != "linhas"},
-            "medicoes": [medicao_json(linha) for linha in ensaio["linhas"]]}
+            **_serie(ensaio["linhas"], _pedido_incremental())}
+
+
+def _pedido_incremental() -> tuple[int, dict[str, str]] | None:
+    """``limite`` e ``desde`` (B03); sem eles a resposta é a série completa do contrato v0."""
+    limite = incremental.parse_limit(request.args.get("limite"))
+    desde = request.args.getlist("desde")
+    if limite is None and not desde:
+        return None
+    # ``desde=<cursor>`` num ensaio; ``desde=<ensaio_id>:<cursor>`` repetido numa campanha.
+    cursores = dict(d.split(":", 1) if ":" in d else ("", d) for d in desde)
+    return limite or incremental.MAX_LIMIT, cursores
+
+
+def _serie(linhas, pedido, chave="", campos=None) -> dict:
+    """Medições em JSON, inteiras ou a partir do cursor de ``chave``."""
+    extras = {}
+    if pedido:
+        limite, cursores = pedido
+        linhas, extras = incremental.slice_rows(linhas, cursores.get(chave), limite)
+    if campos:
+        linhas = [{c: linha[c] for c in campos} for linha in linhas]
+    return {"medicoes": [medicao_json(linha) for linha in linhas], **extras}
 
 
 def _download(arquivo):
@@ -124,9 +165,10 @@ def _campanha_ou_404(identificador):
 @bp.get("/campanhas")
 def listar_campanhas():
     rt = runtime()
+    origem = _origem_pedida()
     ensaios = rt.storage.historico()
     itens = []
-    for campanha in rt.experiments.campaigns():
+    for campanha in (c for c in rt.experiments.campaigns() if origem in (None, c.origin)):
         proprios = [e for e in ensaios if e["campanha_id"] == campanha.campaign_id]
         itens.append({**campanha.to_json(),
                       "infiltrometros": sorted({e["infiltrometro_id"] for e in proprios}, key=natural_key),
@@ -144,10 +186,12 @@ def medicoes_campanha(identificador):
     """Séries de cada ensaio da campanha, sem agregação nem transformação (dashboard geral)."""
     campanha = _campanha_ou_404(identificador)
     campos = ("sequencia", "tempo_ms", "pressao_ar_kpa", "pressao_coluna_agua_kpa", "recebido_em")
+    pedido = _pedido_incremental()
     ensaios = [{"ensaio_id": ensaio["id"], "infiltrometro_id": ensaio["infiltrometro_id"],
                 "nome": ensaio["nome"], "encerrado": ensaio["encerrado"],
-                "medicoes": [medicao_json({c: linha[c] for c in campos}) for linha in linhas]}
-               for ensaio, linhas in runtime().exporter.sessions_with_rows(campanha)]
+                **({"defeito": ensaio["defeito"]} if "defeito" in ensaio else {}),
+                **_serie(linhas, pedido, ensaio["id"], campos)}
+               for ensaio, linhas in runtime().exporter.sessions_with_rows(campanha, strict=False)]
     return {**campanha.to_json(), "ensaios": ensaios}
 
 

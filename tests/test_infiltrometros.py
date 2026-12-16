@@ -50,9 +50,10 @@ def test_lista_infiltrometros_com_estado_e_ensaio_ativo(cliente):
     assert lista["INF-02"]["ultimo_nivel_mm"] == 150 - 3 * 1.2
     assert lista["INF-07"]["ultima_leitura"] is None and not lista["INF-07"]["online"]
     assert lista["INF-07"]["ensaio_ativo"]["id"] == e3
-    pagina = cliente.get("/painel").text
+    pagina = cliente.get("/painel/simulado").text
     assert 'id="infiltrometros"' in pagina
-    assert all(f"/painel/infiltrometros/{i}" in pagina for i in lista)
+    assert all(f"/painel/infiltrometros/{i}" in pagina for i in ("INF-01", "INF-02", "INF-07"))
+    assert all(f"/painel/infiltrometros/{i}" in cliente.get("/painel").text for i in app.INFILTROMETROS)
 
 
 def test_pagina_individual_nao_mistura_infiltrometros(cliente):

@@ -11,6 +11,11 @@ export async function pedir(rota, opcoes = {}) {
   return corpo;
 }
 
+// Acrescenta o filtro de origem do ambiente da página, quando houver.
+export function comOrigem(rota, origem) {
+  return origem ? `${rota}?origem=${origem}` : rota;
+}
+
 // Repete a tarefa sem sobrepor execuções: a próxima só é agendada quando a anterior termina.
 export function repetir(tarefa, intervaloMs, aoFalhar) {
   const rodar = async () => {

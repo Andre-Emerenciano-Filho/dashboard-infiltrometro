@@ -1,6 +1,6 @@
 ' Diagrama de casos de uso — proj_infiltro
-' Status: implementado (A15, 15/12/2026), dados simulados.
-' Fontes: docs/architecture.md e ADRs 0002–0011.
+' Status: implementado (Plano B, 15/12/2026), dados simulados.
+' Fontes: docs/architecture.md e ADRs 0002–0011, 0013 e 0014.
 @startuml use_case
 !pragma layout smetana
 left to right direction
@@ -8,7 +8,7 @@ skinparam shadowing false
 skinparam packageStyle rectangle
 skinparam actorStyle awesome
 
-title Casos de uso — proj_infiltro (A15)
+title Casos de uso — proj_infiltro (Plano B)
 
 actor "Operador" as Operador
 actor "ESP32 principal\n(gateway)" as Gateway
@@ -52,6 +52,8 @@ rectangle "Servidor Flask no notebook Linux (offline, rede de campo)" {
     usecase "Baixar CSV geral\nda campanha" as UC24
     usecase "Baixar CSV bruto\n(legado/diagnóstico)" as UC25
     usecase "Obter snapshot consistente\n(consolidação no CSV geral)" as UC26
+    usecase "Escolher ambiente\nreal ou simulado" as UC27
+    usecase "Identificar ensaio que\nrequer intervenção" as UC28
   }
 }
 
@@ -66,6 +68,8 @@ Operador --> UC22
 Operador --> UC23
 Operador --> UC24
 Operador --> UC25
+Operador --> UC27
+Operador --> UC28
 
 Gateway --> UC03
 Gateway --> UC10

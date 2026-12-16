@@ -27,6 +27,16 @@ Módulos existentes: `core`, `modules/{gateway, devices, experiment, distributio
 
 ---
 
+## 0.1. Acréscimos do Plano B
+
+| Ponto | Onde |
+|---|---|
+| Ambientes real e simulado (ADR-0013) | `dashboard/environments.py`; filtro de origem em `DeviceManager`; `_ambiente.jinja` e variáveis CSS |
+| Consulta incremental (ADR-0014) | `dashboard/incremental.py`; `web/assets/js/series.js` |
+| Defeitos isolados por ensaio (ADR-0008) | `CsvRepository.describe`/`defect`, `recovery.find_defect`, `_defeito.jinja` |
+| Log local rotativo (ADR-0010) | `configure_logging(folder=...)`, ligado pelo lançador |
+| Integração com o gateway | [proposta](integration_contract.md) |
+
 ## 1. Objetivo, escopo e premissas
 
 ### 1.1 Objetivo

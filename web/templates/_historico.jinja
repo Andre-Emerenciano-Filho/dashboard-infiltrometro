@@ -1,0 +1,19 @@
+{% from "_origem.jinja" import selo_origem %}
+{% macro tabela_historico(itens, nomes_campanhas) %}
+      <div class="rolagem">
+        <table aria-label="Ensaios por última gravação do CSV">
+          <thead><tr><th>Ensaio</th><th>Infiltrômetro</th><th>Campanha</th><th>Última gravação do CSV</th><th>Estado</th><th>Leituras</th><th>Arquivo</th></tr></thead>
+          <tbody>{% for item in itens %}
+            <tr>
+              <td><a href="{{ url_for('pages.painel', identificador=item.id) }}#registros">{{ item.nome }}</a><small class="codigo-curto">{{ item.id[:8] }}</small></td>
+              <td>{% if item.infiltrometro_id %}<a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=item.infiltrometro_id, ensaio=item.id) }}">{{ item.infiltrometro_id }}</a>{% else %}—{% endif %}{{ selo_origem(item.origem) }}</td>
+              <td>{{ nomes_campanhas.get(item.campanha_id, 'Sem campanha (histórico)') }}{% if item.campanha_id %}<small class="codigo-curto">{{ item.campanha_id[:8] }}</small>{% endif %}</td>
+              <td>{{ item.gravacao.strftime('%d/%m/%Y %H:%M') }}</td>
+              <td>{{ 'Encerrado' if item.encerrado else 'Ativo' }}{% if item.defeito %}<br><strong>⚠ Requer intervenção</strong>{% endif %}</td>
+              <td>{{ item.quantidade }}</td>
+              <td>{% if item.quantidade %}{% if item.infiltrometro_id %}<a href="{{ url_for('api.exportar_ensaio', identificador=item.id) }}">Baixar CSV</a> · {% endif %}<a href="{{ url_for('pages.baixar_csv', identificador=item.id) }}">CSV bruto</a>{% else %}Sem medições{% endif %}</td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+{% endmacro %}

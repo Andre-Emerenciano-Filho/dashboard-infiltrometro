@@ -8,8 +8,8 @@ import webbrowser
 import requests
 from werkzeug.serving import make_server
 
-from app import app
-from infiltro.config import configure_logging
+from app import app, dados
+from infiltro.config import code_version, configure_logging
 
 
 def enderecos_rede(porta):
@@ -51,7 +51,7 @@ def main():
     alcance.add_argument("--host", help="Escutar só neste IP (recomendado em campo: o da rede da ESP).")
     parser.add_argument("--porta", type=int, default=5000)
     args = parser.parse_args()
-    configure_logging()
+    configure_logging(folder=dados.pasta / "_logs")
     if not 1 <= args.porta <= 65535:
         parser.error("Escolha uma porta entre 1 e 65535.")
     host = "0.0.0.0" if args.rede else "127.0.0.1"
@@ -75,6 +75,10 @@ def main():
         if (status.ok and status.headers.get("Content-Type", "").startswith("application/json")
                 and status.json().get("servico") == "Infiltrômetros"
                 and requests.get(painel, timeout=2).ok):
+            if status.json().get("versao") != code_version():
+                raise SystemExit(f"Há um servidor de uma versão anterior aberto na porta {args.porta}; as telas "
+                                 "não vão mostrar as mudanças. Encerre-o (Ctrl+C na janela dele, ou "
+                                 f"'fuser -k {args.porta}/tcp') e abra o painel de novo.")
             if exposto and not status.json().get("rede"):
                 raise SystemExit("Feche a janela do servidor local antes de iniciar no modo rede.")
             webbrowser.open(painel)

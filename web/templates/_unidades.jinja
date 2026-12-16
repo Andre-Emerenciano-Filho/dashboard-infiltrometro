@@ -1,10 +1,10 @@
 <ul class="unidades" data-atual="{{ atual or '' }}">
   {% for u in unidades %}
-  <li><a class="unidade{% if u.online %} online{% endif %}" href="{{ url_for('pages.painel_infiltrometro', infiltrometro=u.infiltrometro_id) }}" data-id="{{ u.infiltrometro_id }}"{% if atual == u.infiltrometro_id %} aria-current="page"{% endif %}>
+  <li><a class="unidade{% if u.online %} online{% endif %}" href="{{ url_for('pages.painel_infiltrometro', infiltrometro=u.infiltrometro_id, ambiente=ambiente.key if ambiente.origin else none) }}" data-id="{{ u.infiltrometro_id }}"{% if atual == u.infiltrometro_id %} aria-current="page"{% endif %}>
     <strong>{{ u.infiltrometro_id }}</strong>
     <span class="situacao"><i aria-hidden="true"></i><span class="texto-situacao">{{ 'Online' if u.online else ('Offline' if u.ultima_leitura else 'Sem leituras') }}</span></span>
     <small class="detalhe-unidade">{% if u.ensaio_ativo %}Ativo: {{ u.ensaio_ativo.nome }}{% else %}Sem ensaio ativo{% endif %} · {{ u.ensaios }} ensaio{{ 's' if u.ensaios != 1 }}{% if u.gateway_id %} · via {{ u.gateway_id }}{% endif %}</small>
     {% if u.simulado %}<span class="selo">simulado</span>{% endif %}
   </a></li>
-  {% else %}<li>Nenhum infiltrômetro cadastrado.</li>{% endfor %}
+  {% else %}<li>{{ 'Simulação parada: nenhum infiltrômetro simulado ainda.' if ambiente.key == 'simulado' else 'Aguardando equipamento.' }}</li>{% endfor %}
 </ul>

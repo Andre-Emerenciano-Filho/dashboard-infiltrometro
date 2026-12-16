@@ -1,6 +1,8 @@
 """Configuração da aplicação e do logging, centralizada para o composition root."""
 
+import hashlib
 import logging
+from logging.handlers import RotatingFileHandler
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,6 +30,23 @@ class Settings:
     static_folder: Path = RAIZ_PROJETO / "web" / "assets"
 
 
-def configure_logging(level: int = logging.INFO) -> None:
-    """Configura o logging do processo (console). Chamar só em pontos de entrada."""
+def code_version() -> str:
+    """Marca do código e das páginas em disco, para reconhecer um servidor iniciado antes de uma atualização."""
+    arquivos = [*RAIZ_PROJETO.glob("*.py"), *RAIZ_PROJETO.glob("infiltro/**/*.py"), *RAIZ_PROJETO.glob("web/**/*")]
+    marcas = sorted(f"{a.relative_to(RAIZ_PROJETO)}:{a.stat().st_mtime_ns}" for a in arquivos if a.is_file())
+    return hashlib.sha1("\n".join(marcas).encode("utf-8")).hexdigest()[:12]
+
+
+def configure_logging(level: int = logging.INFO, folder: Path | None = None) -> None:
+    """Console e, com ``folder``, arquivo rotativo local (1 MiB e 5 anteriores). Só em pontos de entrada.
+
+    O registro de requisições do Werkzeug fica fora do arquivo, para não expulsar as falhas.
+    """
     logging.basicConfig(level=level, format=FORMATO_LOG)
+    if folder is None:
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    arquivo = RotatingFileHandler(folder / "painel.log", maxBytes=1_048_576, backupCount=5, encoding="utf-8")
+    arquivo.setFormatter(logging.Formatter(FORMATO_LOG))
+    arquivo.addFilter(lambda registro: registro.name != "werkzeug")
+    logging.getLogger().addHandler(arquivo)

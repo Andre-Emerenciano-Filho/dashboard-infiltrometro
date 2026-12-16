@@ -64,6 +64,21 @@ def parse_rows(content: bytes, session_id: str, device_id: str) -> dict[int, tup
     return indice
 
 
+def find_defect(content: bytes, session_id: str, device_id: str) -> str | None:
+    """Defeito das linhas de um CSV do contrato, sem alterar o arquivo (``None``: íntegro ou outro formato)."""
+    fim = committed_length(content)
+    cabecalho = content[:fim].split(b"\n", 1)[0].decode("utf-8-sig", errors="replace").rstrip("\r")
+    if tuple(cabecalho.split(";")) != COLUMNS:
+        return None
+    try:
+        if content[fim:] and not _tail_is_removable(content[fim:]):
+            raise SessionIntegrityError(f"Ensaio {session_id} requer intervenção: fim do arquivo ambíguo.")
+        parse_rows(content[:fim], session_id, device_id)
+    except SessionIntegrityError as erro:
+        return str(erro)
+    return None
+
+
 def recover(path: Path, data_folder: Path, session_id: str, device_id: str) -> dict[int, tuple]:
     """Verifica o arquivo do ensaio, remove a cauda incompleta com cópia e devolve o índice."""
     try:

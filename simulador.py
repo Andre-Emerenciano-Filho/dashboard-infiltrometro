@@ -76,13 +76,15 @@ def _enviar(cliente, rota, corpo):
             time.sleep(0.5)
 
 
-def simular(url, quantidade, intervalo, infiltrometro="INF-01", nome=None, cliente=None, passo_ms=None):
+def simular(url, quantidade, intervalo, infiltrometro="INF-01", nome=None, cliente=None, passo_ms=None,
+            leitor=leitura_simulada):
     """Abre um ensaio, envia as leituras e encerra, sempre pela API.
 
     ``cliente`` permite trocar o HTTP real por outro com a mesma interface
     (``post`` que devolve ``raise_for_status()`` e ``json()``), como o painel faz.
     ``passo_ms``, se dado, fixa o tempo decorrido em (sequência − 1) × passo_ms em
     vez de medir o relógio: útil para gerar um ensaio inteiro de uma vez.
+    ``leitor`` monta o corpo de cada medição; o padrão é o legado, com ``nivel_mm``.
     """
     if infiltrometro not in SERIES:
         raise ValueError(f"Infiltrômetro sem série simulada: {infiltrometro}")
@@ -98,7 +100,7 @@ def simular(url, quantidade, intervalo, infiltrometro="INF-01", nome=None, clien
         origem = time.monotonic()
         for seq in range(1, quantidade + 1):
             tempo_ms = (seq - 1) * passo_ms if passo_ms is not None else int((time.monotonic() - origem) * 1000)
-            leitura = leitura_simulada(infiltrometro, ensaio_id, seq, tempo_ms)
+            leitura = leitor(infiltrometro, ensaio_id, seq, tempo_ms, None)
             resposta = _enviar(cliente, base + "/medicoes", leitura)
             print(f"[{infiltrometro}] sequência {seq}: {resposta['resultado']}", flush=True)
             if seq < quantidade:
@@ -109,14 +111,15 @@ def simular(url, quantidade, intervalo, infiltrometro="INF-01", nome=None, clien
 
 
 def simular_varios(url, quantidade, intervalo, infiltrometros=INFILTROMETROS, nome=None, novo_cliente=None,
-                   passo_ms=None):
+                   passo_ms=None, leitor=leitura_simulada):
     """Roda um simulador por infiltrômetro ao mesmo tempo. Devolve {id: ensaio_id}.
 
     ``novo_cliente``, se dado, cria um cliente por infiltrômetro (um por thread).
     """
     with ThreadPoolExecutor(max_workers=len(infiltrometros)) as pool:
         futuros = {i: pool.submit(simular, url, quantidade, intervalo, i, nome,
-                                  novo_cliente() if novo_cliente else None, passo_ms) for i in infiltrometros}
+                                  novo_cliente() if novo_cliente else None, passo_ms,
+                                  leitor) for i in infiltrometros}
         return {i: f.result() for i, f in futuros.items()}
 
 
@@ -174,7 +177,7 @@ def main():
     envio.add_argument("--gateway", default=GATEWAYS[0],
                        help=f"ID da ESP que repassa as leituras de todos os infiltrômetros (padrão: {GATEWAYS[0]}).")
     envio.add_argument("--sem-gateway", action="store_true",
-                       help="OBSOLETO: cada infiltrômetro envia por conta própria (modo antigo, com nivel_mm).")
+                       help="OBSOLETO: cada infiltrômetro envia por conta própria (modo antigo).")
     args = parser.parse_args()
     if args.quantidade < 1 or not math.isfinite(args.intervalo) or args.intervalo < 0:
         parser.error("Use quantidade positiva e intervalo finito não negativo.")
@@ -186,7 +189,9 @@ def main():
         if args.sem_gateway:
             if not set(selecionados) <= set(SERIES):
                 parser.error("O modo --sem-gateway só aceita " + ", ".join(INFILTROMETROS) + ".")
-            simular_varios(args.url, args.quantidade, args.intervalo, selecionados, passo_ms=args.passo_ms)
+            leitor = SyntheticSeries(args.seed).reading
+            simular_varios(args.url, args.quantidade, args.intervalo, selecionados, passo_ms=args.passo_ms,
+                           leitor=leitor)
             return
         try:
             gateway_simulado = None

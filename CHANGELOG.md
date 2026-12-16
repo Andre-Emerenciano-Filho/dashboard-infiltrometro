@@ -1,6 +1,22 @@
 # Changelog
 
-## Não lançado — 15/12/2026
+## Não lançado — Plano B (15/12/2026)
+
+### Adicionado
+- Ambientes separados: coleta real (`/painel`, azul) e simulação (`/painel/simulado`, verde).
+- Consulta incremental (`limite`, `desde`) e filtro `?origem=` nas rotas de leitura.
+- Aviso de ensaios que requerem intervenção, log rotativo em `dados/_logs/`, teste de carga e testes de navegador.
+- Proposta de contrato de integração ESP ↔ notebook.
+
+### Alterado
+- Dados simulados deixam de aparecer em `/painel`; simulações da linha de comando não enviam `nivel_mm`.
+- O formulário de simulação leva a `/painel/simulado`.
+
+### Corrigido
+- Metadados ilegíveis de um ensaio derrubavam o painel inteiro.
+- Uma linha defeituosa parava a visão geral de todos os instrumentos; `nan`/`inf` no arquivo geravam JSON inválido.
+
+## Plano A — 15/12/2026
 
 Sem número de versão: autores, licença e versão ainda não foram definidos.
 

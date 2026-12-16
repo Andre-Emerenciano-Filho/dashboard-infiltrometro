@@ -1,0 +1,4 @@
+{# Selo de origem de um ensaio. Sem origem gravada, diz isso em vez de parecer coleta real. #}
+{% macro selo_origem(origem, simulado='simulado') -%}
+{% if origem == 'simulado' %} <span class="selo">{{ simulado }}</span>{% elif origem != 'equipamento' %} <span class="selo">Origem não identificada</span>{% endif %}
+{%- endmacro %}

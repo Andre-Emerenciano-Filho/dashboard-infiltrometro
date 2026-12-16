@@ -116,6 +116,8 @@ class CsvRepository:
         with self._lock(session_id):
             path = self.path(session_id)
             descricao = self.describe(path)
+            if descricao.get("defeito"):
+                raise SessionIntegrityError(descricao["defeito"])
             if descricao["infiltrometro_id"] != device_id:
                 raise ConflictError(f"O ensaio {session_id} não pertence ao infiltrômetro {device_id}.")
             if gateway_id is not None and descricao["gateway_id"] != gateway_id:
@@ -175,9 +177,11 @@ class CsvRepository:
                     self._indexes[session_id] = recovery.recover(
                         path, self.pasta, str(session_id), self.describe(path)["infiltrometro_id"])
                 except SessionIntegrityError as erro:
-                    nivel = logging.WARNING if session_id in self._blocked else logging.ERROR
+                    descricao = self.describe(path)
+                    nivel = logging.DEBUG if session_id in self._blocked else logging.ERROR
                     self._blocked.add(session_id)
-                    logger.log(nivel, "%s Arquivo: %s", erro, path)
+                    logger.log(nivel, "%s Infiltrômetro %s, campanha %s, arquivo %s", erro,
+                               descricao["infiltrometro_id"], descricao["campanha_id"], path)
                     raise
             return self._indexes[session_id]
 
@@ -211,13 +215,25 @@ class CsvRepository:
 
     def describe(self, path: Path) -> dict[str, Any]:
         meta_arquivo, nome = path.with_suffix(".json"), path.with_suffix(".nome")
-        meta = json.loads(meta_arquivo.read_text(encoding="utf-8")) if meta_arquivo.exists() else {}
-        if not meta.get("nome") and nome.exists():
-            meta["nome"] = nome.read_text(encoding="utf-8")
-        return {"id": path.stem, "nome": meta.get("nome") or "Ensaio",
+        meta, defeito = {}, None
+        try:
+            if meta_arquivo.exists():
+                meta = json.loads(meta_arquivo.read_text(encoding="utf-8"))
+                if not isinstance(meta, dict):
+                    raise ValueError("o conteúdo não é um objeto JSON")
+            if not meta.get("nome") and nome.exists():
+                meta["nome"] = nome.read_text(encoding="utf-8")
+        except (OSError, ValueError) as erro:
+            # O equipamento ainda é conhecido pela pasta; o ensaio aparece e não recebe leituras.
+            pasta = path.parent.name if path.parent != self.pasta else ""
+            meta = {"infiltrometro_id": pasta if DEVICE_ID_PATTERN.fullmatch(pasta) else None}
+            defeito = f"Ensaio {path.stem} requer intervenção: metadados ilegíveis ({meta_arquivo.name})."
+            logger.debug("%s %s", defeito, erro)
+        descricao = {"id": path.stem, "nome": meta.get("nome") or "Ensaio",
                 "infiltrometro_id": meta.get("infiltrometro_id"), "origem": meta.get("origem"),
                 "gateway_id": meta.get("gateway_id"), "campanha_id": meta.get("campanha_id"),
                 "encerrado": path.with_suffix(".encerrado").exists(), "criado_em": meta.get("criado_em")}
+        return {**descricao, "defeito": defeito} if defeito else descricao
 
     def snapshot(self, session_id: Any) -> bytes:
         """Bytes das linhas completas do ensaio num instante (nunca uma linha pela metade)."""
@@ -255,11 +271,22 @@ class CsvRepository:
             raise ConflictError("Este ensaio ainda não tem medições para exportar.")
         return content
 
+    def defect(self, session_id: UUID, path: Path, description: dict[str, Any], content: bytes) -> str | None:
+        """Motivo para o operador intervir neste ensaio, ou ``None``. Não altera o arquivo."""
+        if description.get("defeito"):
+            return description["defeito"]
+        dispositivo = description["infiltrometro_id"]
+        if not dispositivo or session_id in self._indexes:  # legado, ou já verificado e em gravação
+            return None
+        return recovery.find_defect(content, str(session_id), dispositivo)
+
     def consult(self, session_id: Any) -> dict[str, Any]:
         session_id = UUID(str(session_id))
         with self._lock(session_id):
             path = self.path(session_id)
-            return {**self.describe(path), "linhas": self.read(session_id)}
+            descricao = self.describe(path)
+            defeito = self.defect(session_id, path, descricao, path.read_bytes())
+            return {**descricao, "linhas": self.read(session_id), **({"defeito": defeito} if defeito else {})}
 
     def history(self) -> list[dict[str, Any]]:
         ensaios = []
@@ -276,25 +303,33 @@ class CsvRepository:
                 if not caminho.is_file():
                     continue
                 estado = caminho.stat()
-                ensaios.append({**self.describe(caminho), "quantidade": self._count(caminho, estado),
+                descricao = self.describe(caminho)
+                quantidade, defeito = self._inspect(session_id, caminho, descricao, estado)
+                ensaios.append({**descricao, "quantidade": quantidade, **({"defeito": defeito} if defeito else {}),
                                 "gravacao": datetime.fromtimestamp(estado.st_mtime)})
         return sorted(ensaios, key=lambda item: item["gravacao"], reverse=True)
 
-    def _count(self, path: Path, state: os.stat_result) -> int:
-        """Linhas completas do CSV, em cache enquanto tamanho e ``mtime`` não mudam."""
+    def _inspect(self, session_id: UUID, path: Path, description: dict[str, Any],
+                 state: os.stat_result) -> tuple[int, str | None]:
+        """Linhas completas e defeito do CSV, em cache enquanto tamanho e ``mtime`` não mudam."""
         chave = (state.st_size, state.st_mtime_ns)
         guardado = self._counts.get(path)
         if guardado is None or guardado[0] != chave:
-            content = path.read_bytes()
-            texto = content[:recovery.committed_length(content)].decode("utf-8-sig", errors="replace")
-            guardado = (chave, sum(1 for _ in csv.DictReader(io.StringIO(texto, newline=""), delimiter=";")))
+            try:
+                content = path.read_bytes()
+                texto = content[:recovery.committed_length(content)].decode("utf-8-sig", errors="replace")
+                quantidade = sum(1 for _ in csv.DictReader(io.StringIO(texto, newline=""), delimiter=";"))
+                defeito = self.defect(session_id, path, description, content)
+            except (OSError, csv.Error) as erro:
+                quantidade, defeito = 0, f"Ensaio {session_id} requer intervenção: arquivo ilegível ({erro})."
+            guardado = (chave, quantidade, defeito)
             self._counts[path] = guardado
-        return guardado[1]
+        return guardado[1], description.get("defeito") or guardado[2]
 
     def tail_of(self, path: Path, quantity: int = 6) -> list[dict[str, str]]:
         """Últimas linhas completas do CSV, sem ler o arquivo inteiro."""
         with path.open("rb") as arquivo:
-            cabecalho = arquivo.readline().decode("utf-8-sig").rstrip("\r\n")
+            cabecalho = arquivo.readline().decode("utf-8-sig", errors="replace").rstrip("\r\n")
             inicio = arquivo.tell()
             tamanho = arquivo.seek(0, 2)
             bloco = min(tamanho - inicio, _TAIL_BLOCK)

@@ -18,7 +18,8 @@ def test_simulacao_e_download(tmp_path, monkeypatch):
         linhas = list(csv.DictReader(arquivo.data.decode("utf-8-sig").splitlines(), delimiter=";"))
         assert len(linhas) == quantidade
         assert int(linhas[-1]["tempo_ms"]) == (quantidade - 1) * 1000
-        assert float(linhas[-1]["nivel_mm"]) == 100 - (quantidade - 1) * 0.5
+        assert linhas[-1]["nivel_mm"] == ""
+        assert float(linhas[-1]["pressao_ar_kpa"]) == round(101.30 - (quantidade - 1) * 0.02, 3)
     assert len(list(tmp_path.glob("INF-01/*.csv"))) == 3
 
 

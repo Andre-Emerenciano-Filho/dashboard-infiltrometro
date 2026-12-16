@@ -1,10 +1,12 @@
 """Páginas do painel (HTML), formulários e download do CSV bruto. URLs inalteradas."""
 
+import math
 from collections import Counter
 from io import BytesIO
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, send_file, url_for
 
+from infiltro.modules.dashboard import environments
 from infiltro.modules.dashboard.runtime import runtime
 from infiltro.modules.dashboard.simulation import panel_gateway
 from infiltro.modules.devices.device import natural_key
@@ -17,28 +19,54 @@ bp = Blueprint("pages", __name__)
 
 @bp.get("/")
 def status():
-    return {"servico": "Infiltrômetros", "status": "online", "rede": bool(current_app.config.get("ENDERECOS_REDE"))}
+    return {"servico": "Infiltrômetros", "status": "online", "rede": bool(current_app.config.get("ENDERECOS_REDE")),
+            "versao": current_app.config["VERSAO_CODIGO"]}
 
 
 @bp.get("/painel")
+@bp.get("/painel/<any(real, simulado):ambiente>")
 @bp.get("/painel/<uuid:identificador>")
-def painel(identificador=None):
+def painel(identificador=None, ambiente=None):
+    """Um ambiente (``/painel`` é o real) ou o controle de um ensaio, no ambiente da origem dele."""
     rt = runtime()
     dados, ajustes = rt.storage, rt.settings
     ensaio = dados.consultar(identificador) if identificador else None
     painel_geral = ensaio is None
-    historico = dados.historico() if painel_geral else []
-    campanhas = rt.experiments.campaigns() if painel_geral else []
+    atual = (environments.by_key(ambiente) or environments.REAL) if painel_geral else environments.by_origin(
+        ensaio["origem"])
+    todos = dados.historico() if painel_geral else []
+    historico = [e for e in todos if e["origem"] == atual.origin]
+    sem_origem = [e for e in todos if environments.by_origin(e["origem"]) is environments.UNKNOWN]
+    todas_campanhas = rt.experiments.campaigns() if painel_geral else []
+    campanhas = [c for c in todas_campanhas if c.origin == atual.origin]
     ativos = Counter(e["infiltrometro_id"] for e in historico if e["infiltrometro_id"] and not e["encerrado"])
-    return render_template("painel.jinja", ensaio=ensaio, infiltrometros=list(ajustes.devices),
-                           leituras_permitidas=ajustes.allowed_readings,
-                           minimo_equipamentos=ajustes.minimum_devices,
-                           gateways=list(ajustes.gateways),
-                           historico=historico, campanhas=campanhas, legado=tem_nivel(ensaio),
-                           nomes_campanhas={c.campaign_id: c.name for c in campanhas},
-                           duplicados=sorted((i for i, n in ativos.items() if n > 1), key=natural_key),
-                           unidades=[d.to_summary() for d in rt.devices.list_devices()] if painel_geral else [],
-                           resumo_gateways=rt.devices.list_gateways() if painel_geral else [])
+    registro = rt.devices_of(atual.origin)
+    gateways = registro.list_gateways() if painel_geral else []
+    ocupada = rt.experiments.active_campaign(ajustes.gateways[0]) if painel_geral else None
+    return render_template(
+        "painel.jinja", ensaio=ensaio, ambiente=atual, ambientes=environments.SELECTABLE,
+        infiltrometros=list(ajustes.devices), leituras_permitidas=ajustes.allowed_readings,
+        minimo_equipamentos=ajustes.minimum_devices, gateways=list(ajustes.gateways),
+        historico=historico, sem_origem=sem_origem, campanhas=campanhas, legado=tem_nivel(ensaio),
+        nomes_campanhas={c.campaign_id: c.name for c in todas_campanhas},
+        duplicados=sorted((i for i, n in ativos.items() if n > 1), key=natural_key),
+        defeituosos=[e for e in todos if e.get("defeito") and e["origem"] in (atual.origin, None)],
+        unidades=[d.to_summary() for d in registro.list_devices()] if painel_geral else [],
+        resumo_gateways=gateways, estado_coleta=environments.collection_state(atual, gateways),
+        simulacao_ocupa=ocupada is not None and ocupada.origin == "simulado")
+
+
+@bp.app_template_filter("medida")
+def medida(valor):
+    """Valor numérico como gravado; o ilegível é marcado, sem virar zero nem ser apagado."""
+    if not isinstance(valor, str) or not valor:  # coluna ausente em ensaio antigo
+        return "—"
+    try:
+        if math.isfinite(float(valor)):
+            return valor
+    except ValueError:
+        pass
+    return f"⚠ ilegível: {valor}"
 
 
 def tem_nivel(ensaio):
@@ -69,19 +97,35 @@ def equipamentos_do_formulario(disponiveis):
 
 @bp.get("/painel/infiltrometros/<infiltrometro>")
 def painel_infiltrometro(infiltrometro):
-    dados = runtime().storage
+    rt = runtime()
     unidade = unidade_ou_404(infiltrometro)
     escolhido = request.args.get("ensaio")
     lista = unidade["lista_ensaios"]
+    # O ensaio pedido decide o ambiente; sem ele, vale o ambiente escolhido e, sem escolha, o do ensaio ativo.
+    atual = environments.by_key(request.args.get("ambiente"))
+    padrao = (unidade["ensaio_ativo"] or {}).get("id") or (lista[0]["id"] if lista else None)
+    referencia = next((e for e in lista if e["id"] == (escolhido or (None if atual else padrao))), None)
+    if referencia:
+        atual = environments.by_origin(referencia["origem"])
+    atual = atual or environments.REAL
+    registro = rt.devices_of(atual.origin)
+    if atual.origin:
+        unidade = {**registro.device(infiltrometro).to_summary(),
+                   "lista_ensaios": list(registro.device(infiltrometro).sessions)}
+        lista = unidade["lista_ensaios"]
+    else:
+        lista = unidade["lista_ensaios"] = [e for e in lista if environments.by_origin(e["origem"]) is atual]
     if escolhido:
         if escolhido not in {e["id"] for e in lista}:
             abort(404)
     else:
         # Sem escolha: o ensaio ativo; se não houver, o gravado mais recentemente.
         escolhido = (unidade["ensaio_ativo"] or {}).get("id") or (lista[0]["id"] if lista else None)
-    ensaio = dados.consultar(escolhido) if escolhido else None
+    ensaio = rt.storage.consultar(escolhido) if escolhido else None
     return render_template("infiltrometro.jinja", unidade=unidade, ensaio=ensaio, legado=tem_nivel(ensaio),
-                           unidades=[d.to_summary() for d in runtime().devices.list_devices()])
+                           ambiente=atual, ambientes=environments.SELECTABLE,
+                           nomes_campanhas={c.campaign_id: c.name for c in rt.experiments.campaigns()},
+                           unidades=[d.to_summary() for d in registro.list_devices()])
 
 
 @bp.post("/painel/simular")
@@ -116,11 +160,11 @@ def gerar_simulacao():
             rt.simulation_runner.start(gateway, trabalho)
         except SimulationLimitError as erro:
             return {"erro": str(erro)}, 409
-        return redirect(url_for("pages.painel") + "#infiltrometros", code=303)
+        return redirect(url_for("pages.painel", ambiente="simulado") + "#infiltrometros", code=303)
     ensaios = panel_gateway(app, equipamentos, gateway, 0, step_ms=1000).run(quantidade, nome).sessions
     if len(equipamentos) == 1:
         return redirect(url_for("pages.painel", identificador=ensaios[equipamentos[0]]), code=303)
-    return redirect(url_for("pages.painel") + "#infiltrometros", code=303)
+    return redirect(url_for("pages.painel", ambiente="simulado") + "#infiltrometros", code=303)
 
 
 @bp.post("/painel/ensaios")

@@ -16,5 +16,9 @@ Formato: contexto, alternativas, decisão proposta, justificativa, consequência
 | [0010](0010-tratamento-de-erros-e-logging.md) | Tratamento de erros e logging | Aprovada | A03, A09 |
 | [0011](0011-fronteira-de-rede-e-offline.md) | Fronteira de rede e funcionamento offline | Aprovada | A03, A14 |
 | [0012](0012-refatoracao-incremental.md) | Estratégia de refatoração incremental | Aprovada | A03–A15 |
+| [0013](0013-ambientes-real-e-simulado.md) | Ambientes real e simulado no mesmo frontend | Implementada | B02 |
+| [0014](0014-consulta-incremental.md) | Consulta incremental por ordem de chegada | Implementada | B03 |
+
+Os ADRs 0013 e 0014 registram decisões do Plano B; aguardam aprovação do responsável.
 
 Referências comuns: [`../architecture.md`](../architecture.md), [`../validation/A01_RELATORIO_AUDITORIA.md`](../validation/A01_RELATORIO_AUDITORIA.md) (problemas P-xx, mapa R01–R20, sondagens Pxx).

@@ -1,0 +1,12 @@
+{# Ensaio que exige o operador (B04): o motivo, o que é preservado e como seguir. #}
+{% macro aviso_defeito(motivo) %}
+<p class="falha" role="alert">⚠ <strong>{{ motivo }}</strong><br>O arquivo original foi preservado em <code>dados/</code>: não o edite. Este ensaio não recebe leituras; encerre-o e inicie outro. Os demais instrumentos continuam.</p>
+{%- endmacro %}
+
+{% macro lista_defeitos(ensaios) %}
+<section class="cartao" aria-labelledby="titulo-defeitos">
+  <h2 id="titulo-defeitos">⚠ Ensaios que requerem intervenção</h2>
+  <ul>{% for e in ensaios %}<li><a href="{{ url_for('pages.painel', identificador=e.id) }}">{{ e.infiltrometro_id or 'sem instrumento' }} · {{ e.id[:8] }}</a>: {{ e.defeito }}</li>{% endfor %}</ul>
+  <p class="ajuda">Abra o ensaio para encerrá-lo. O CSV geral da campanha fica indisponível enquanto houver linha defeituosa; os individuais dos demais continuam disponíveis.</p>
+</section>
+{%- endmacro %}

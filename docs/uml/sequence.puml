@@ -1,12 +1,12 @@
 ' Diagrama de sequência — proj_infiltro
-' Status: implementado (A15, 15/12/2026), dados simulados.
-' Fontes: docs/architecture.md §6 e ADRs 0002–0010.
+' Status: implementado (Plano B, 15/12/2026), dados simulados.
+' Fontes: docs/architecture.md §6 e ADRs 0002–0010, 0013 e 0014.
 @startuml sequence
 skinparam shadowing false
 skinparam sequenceMessageAlign center
 autonumber
 
-title Sequência — campanha, ingestão e downloads (A15)
+title Sequência — campanha, ingestão e downloads (Plano B)
 
 actor "Operador" as Op
 participant "Dashboard\n(navegador)" as UI
@@ -82,11 +82,16 @@ loop leituras intercaladas de N infiltrômetros
 end
 
 == Visualização geral e individual ==
-UI -> Routes : GET /api/campanhas/<id>/medicoes (polling)
-Routes -> Exp : sessões da campanha
-Routes --> UI : estado de cada infiltrômetro
-UI -> Routes : GET /api/ensaios/<id>/medicoes
-Routes --> UI : medições (sem nivel_mm nas visões novas)
+Op -> UI : escolher ambiente (/painel real ou /painel/simulado)
+UI -> Routes : GET /api/{campanhas,infiltrometros,gateways}?origem=
+Routes --> UI : só dados da origem do ambiente
+loop a cada 3 s
+  UI -> Routes : GET /api/campanhas/<id>/medicoes?limite=&desde=<ensaio>:<cursor>
+  Routes -> Exp : sessões da campanha (ensaio defeituoso não interrompe os demais)
+  Routes --> UI : só linhas novas, cursor, total, reiniciar e defeito
+end
+UI -> Routes : GET /api/ensaios/<id>/medicoes?limite=&desde=<cursor>
+Routes --> UI : linhas novas (sem nivel_mm nas visões novas)
 
 == Downloads durante a coleta ==
 Op -> UI : baixar CSV geral

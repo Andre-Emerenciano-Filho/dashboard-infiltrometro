@@ -62,7 +62,12 @@ class Runtime:
     @property
     def devices(self) -> DeviceManager:
         """Registro de infiltrômetros e gateways sobre o armazenamento atual (ADR-0006)."""
-        return DeviceManager(self.storage, self.settings.devices, self.settings.gateways)
+        return self.devices_of(None)
+
+    def devices_of(self, origin: str | None) -> DeviceManager:
+        """Registro de um ambiente. Os IDs configurados são do equipamento: a simulação lista só o que simulou."""
+        conhecidos = () if origin == "simulado" else self.settings.devices
+        return DeviceManager(self.storage, conhecidos, self.settings.gateways, origin=origin)
 
 
 def runtime() -> Runtime:

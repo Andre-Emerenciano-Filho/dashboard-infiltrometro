@@ -10,7 +10,7 @@ import pytest
 import app
 from armazenamento import EnsaiosCSV
 from selecao import SelecaoInvalida, intervalo_de_envio, selecionar_equipamentos
-from simulador import INFILTROMETROS, nivel_simulado
+from simulador import INFILTROMETROS, leitura_simulada
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -72,13 +72,15 @@ def test_painel_grava_um_csv_por_equipamento_escolhido(cliente, dados, quantidad
             linhas = list(csv.DictReader(f, delimiter=";"))
         assert [int(r["sequencia"]) for r in linhas] == [1, 2, 3, 4, 5]
         assert [int(r["tempo_ms"]) for r in linhas] == [0, 1000, 2000, 3000, 4000]
-        assert [float(r["nivel_mm"]) for r in linhas] == [nivel_simulado(s, infiltrometro) for s in range(1, 6)]
+        assert {r["nivel_mm"] for r in linhas} == {""}
+        assert [float(r["pressao_ar_kpa"]) for r in linhas] == [
+            leitura_simulada(infiltrometro, "", s, 0)["pressao_ar_kpa"] for s in range(1, 6)]
         meta = dados.consultar(arquivo.stem)
         assert meta["origem"] == "simulado" and f"{quantidade} equipamento" in meta["nome"]
     if quantidade == 1:
         assert "/painel/" in resposta.location and "Dados simulados" in cliente.get(resposta.location).text
     else:
-        assert resposta.location.endswith("/painel#infiltrometros")
+        assert resposta.location.endswith("/painel/simulado#infiltrometros")
 
 
 @pytest.mark.parametrize("campos", [

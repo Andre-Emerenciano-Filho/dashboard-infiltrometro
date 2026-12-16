@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from infiltro.core.exceptions import SessionIntegrityError
 from infiltro.modules.devices.device import natural_key
 from infiltro.modules.experiment.models import Campaign
 
@@ -74,10 +75,20 @@ class CsvExporter:
         ensaios = [s for s in self._repo.history() if s["campanha_id"] == campaign_id]
         return sorted(ensaios, key=lambda s: (natural_key(s["infiltrometro_id"]), s["criado_em"] or "", s["id"]))
 
-    def sessions_with_rows(self, campaign: Campaign) -> list[tuple[dict[str, Any], list[dict[str, str]]]]:
-        """Ensaios da campanha com as linhas de um mesmo corte."""
+    def sessions_with_rows(self, campaign: Campaign, strict: bool = True,
+                           ) -> list[tuple[dict[str, Any], list[dict[str, str]]]]:
+        """Ensaios da campanha com as linhas de um mesmo corte.
+
+        Com ``strict`` (exportação), um ensaio defeituoso recusa tudo; sem ele (visão
+        geral), os demais seguem e o defeituoso volta com ``defeito`` para o operador.
+        """
         ensaios = self.campaign_sessions(campaign.campaign_id)
         for ensaio in ensaios:
-            self._repo.index(ensaio["id"])  # nenhum ensaio é omitido em silêncio
+            try:
+                self._repo.index(ensaio["id"])  # nenhum ensaio é omitido em silêncio
+            except SessionIntegrityError as erro:
+                if strict:
+                    raise
+                ensaio["defeito"] = str(erro)
         conteudos = {str(i): c for i, c in self._repo.snapshot_many([s["id"] for s in ensaios]).items()}
         return [(ensaio, _rows(conteudos[ensaio["id"]])) for ensaio in ensaios]

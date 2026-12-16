@@ -1,6 +1,6 @@
 # ADR-0009 — Compatibilidade com dados legados e retirada de `nivel_mm`
 
-- **Status:** Aprovada (15/12/2026). Contrato v0 formalizado na A04 (`docs/data_contract.md`). Implementada nas visualizações e exportações (15/12/2026). A simulação disparada pelo painel ainda grava `nivel_mm`, porque testes anteriores dependem disso.
+- **Status:** Aprovada (15/12/2026). Contrato v0 formalizado na A04 (`docs/data_contract.md`). Implementada nas visualizações e exportações (15/12/2026). Desde a B01, a simulação do painel também não grava `nivel_mm`; ensaios sem origem gravada são exibidos como “Origem não identificada”.
 - **Relacionados:** ADR-0003, ADR-0005; A01 P-11, R08; plano A04, A08, A13
 
 ## Contexto
