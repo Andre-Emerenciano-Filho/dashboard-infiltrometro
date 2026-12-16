@@ -131,9 +131,16 @@ td.vazio { text-align: center; padding: 22px; color: var(--suave); }
 .grade-grafico line { stroke: var(--borda); }
 .grade-grafico text, .vazio-grafico { fill: var(--suave); font: 11px Consolas, monospace; }
 .linha { fill: none; stroke-width: 2.2; }
-.linha.nivel { stroke: #1d84d4; } .ponto.nivel { fill: #1d84d4; }
-.linha.ar { stroke: #d46a1d; } .ponto.ar { fill: #d46a1d; } .cor.ar { background: #d46a1d; }
-.linha.agua { stroke: #1d9e8e; } .ponto.agua { fill: #1d9e8e; } .cor.agua { background: #1d9e8e; }
+.linha.ar { stroke: #d46a1d; } .ponto.ar { fill: #d46a1d; }
+.linha.agua { stroke: #1d9e8e; } .ponto.agua { fill: #1d9e8e; }
+.linha.c0 { stroke: #1d84d4; } .ponto.c0 { fill: #1d84d4; } .cor.c0 { background: #1d84d4; }
+.linha.c1 { stroke: #d46a1d; } .ponto.c1 { fill: #d46a1d; } .cor.c1 { background: #d46a1d; }
+.linha.c2 { stroke: #1d9e8e; } .ponto.c2 { fill: #1d9e8e; } .cor.c2 { background: #1d9e8e; }
+.linha.c3 { stroke: #8e5bd0; } .ponto.c3 { fill: #8e5bd0; } .cor.c3 { background: #8e5bd0; }
+.linha.c4 { stroke: #c43c6e; } .ponto.c4 { fill: #c43c6e; } .cor.c4 { background: #c43c6e; }
+.linha.c5 { stroke: #5c8a1c; } .ponto.c5 { fill: #5c8a1c; } .cor.c5 { background: #5c8a1c; }
+.linha.c6 { stroke: #a07800; } .ponto.c6 { fill: #a07800; } .cor.c6 { background: #a07800; }
+.linha.c7 { stroke: #6b7c8f; } .ponto.c7 { fill: #6b7c8f; } .cor.c7 { background: #6b7c8f; }
 .legenda { font-size: .82rem; color: var(--suave); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
 .cor { display: inline-block; width: 14px; height: 4px; border-radius: 2px; }
 @media (max-width: 700px) { .indicadores.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } }
@@ -149,3 +156,10 @@ td.vazio { text-align: center; padding: 22px; color: var(--suave); }
 .gateway.online .situacao i { background: #2fa866; box-shadow: 0 0 0 3px #2fa86633; }
 .detalhe-gateway { color: var(--suave); }
 .ativos { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--borda); }
+/* Visão geral da coleta */
+#visao-geral { margin-block: 18px; }
+#visao-geral select { max-width: 520px; }
+.graficos-lado { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 18px; }
+.graficos-lado h3 { font-size: .95rem; margin: 0 0 6px; }
+.alerta { border-color: #d46a1d; margin-top: 18px; }
+[hidden] { display: none !important; }

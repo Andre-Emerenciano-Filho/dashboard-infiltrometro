@@ -1,11 +1,13 @@
 """Páginas do painel (HTML), formulários e download do CSV bruto. URLs inalteradas."""
 
+from collections import Counter
 from io import BytesIO
 
 from flask import Blueprint, abort, current_app, redirect, render_template, request, send_file, url_for
 
 from infiltro.modules.dashboard.runtime import runtime
 from infiltro.modules.dashboard.simulation import panel_gateway
+from infiltro.modules.devices.device import natural_key
 from infiltro.modules.devices.device_manager import UnknownDeviceError, parse_device_ids
 from infiltro.modules.gateway.simulation_runner import SimulationLimitError
 from selecao import SelecaoInvalida, intervalo_de_envio, selecionar_equipamentos, selecionar_gateway
@@ -25,13 +27,23 @@ def painel(identificador=None):
     dados, ajustes = rt.storage, rt.settings
     ensaio = dados.consultar(identificador) if identificador else None
     painel_geral = ensaio is None
+    historico = dados.historico() if painel_geral else []
+    campanhas = rt.experiments.campaigns() if painel_geral else []
+    ativos = Counter(e["infiltrometro_id"] for e in historico if e["infiltrometro_id"] and not e["encerrado"])
     return render_template("painel.jinja", ensaio=ensaio, infiltrometros=list(ajustes.devices),
                            leituras_permitidas=ajustes.allowed_readings,
                            minimo_equipamentos=ajustes.minimum_devices,
                            gateways=list(ajustes.gateways),
-                           historico=dados.historico() if ensaio is None else [],
+                           historico=historico, campanhas=campanhas, legado=tem_nivel(ensaio),
+                           nomes_campanhas={c.campaign_id: c.name for c in campanhas},
+                           duplicados=sorted((i for i, n in ativos.items() if n > 1), key=natural_key),
                            unidades=[d.to_summary() for d in rt.devices.list_devices()] if painel_geral else [],
                            resumo_gateways=rt.devices.list_gateways() if painel_geral else [])
+
+
+def tem_nivel(ensaio):
+    """Só ensaios com ``nivel_mm`` gravado mostram a coluna legada (ADR-0009)."""
+    return bool(ensaio) and any(linha.get("nivel_mm") for linha in ensaio["linhas"])
 
 
 def unidade_ou_404(infiltrometro):
@@ -68,7 +80,7 @@ def painel_infiltrometro(infiltrometro):
         # Sem escolha: o ensaio ativo; se não houver, o gravado mais recentemente.
         escolhido = (unidade["ensaio_ativo"] or {}).get("id") or (lista[0]["id"] if lista else None)
     ensaio = dados.consultar(escolhido) if escolhido else None
-    return render_template("infiltrometro.jinja", unidade=unidade, ensaio=ensaio,
+    return render_template("infiltrometro.jinja", unidade=unidade, ensaio=ensaio, legado=tem_nivel(ensaio),
                            unidades=[d.to_summary() for d in runtime().devices.list_devices()])
 
 

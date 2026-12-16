@@ -1,0 +1,25 @@
+// Acesso à API local. Toda falha vira Error com a mensagem do servidor.
+export async function pedir(rota, opcoes = {}) {
+  const resposta = await fetch(rota, opcoes);
+  let corpo = null;
+  try {
+    corpo = await resposta.json();
+  } catch {
+    // Resposta sem JSON: a mensagem abaixo basta.
+  }
+  if (!resposta.ok) throw new Error(corpo?.erro || `resposta ${resposta.status} do servidor`);
+  return corpo;
+}
+
+// Repete a tarefa sem sobrepor execuções: a próxima só é agendada quando a anterior termina.
+export function repetir(tarefa, intervaloMs, aoFalhar) {
+  const rodar = async () => {
+    try {
+      await tarefa();
+    } catch (erro) {
+      aoFalhar(erro);
+    }
+    setTimeout(rodar, intervaloMs);
+  };
+  rodar();
+}

@@ -6,7 +6,7 @@
   <title>Painel de ensaio · Infiltrômetro</title>
   <script src="{{ url_for('static', filename='tema.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='painel.css') }}">
-  <script defer src="{{ url_for('static', filename='painel.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='painel.js') }}"></script>
 </head>
 <body>
   <a class="skip" href="#principal">Pular para o conteúdo</a>
@@ -28,21 +28,49 @@
     <div class="hero">
       <div><p class="estado"><i></i>{{ ('Ensaio encerrado' if ensaio.encerrado else 'Ensaio ativo') if ensaio else 'Aguardando ensaio' }}</p>
       <h1>Painel de ensaio</h1>
-      <p class="sub">{{ ensaio.nome if ensaio else 'Monitoramento do nível de água no solo' }}</p>
+      <p class="sub">{{ ensaio.nome if ensaio else 'Monitoramento das pressões dos infiltrômetros' }}</p>
       {% if ensaio and ensaio.infiltrometro_id %}<p class="sub">Infiltrômetro <a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=ensaio.infiltrometro_id, ensaio=ensaio.id) }}"><strong>{{ ensaio.infiltrometro_id }}</strong></a>{% if ensaio.gateway_id %} via <strong>{{ ensaio.gateway_id }}</strong>{% endif %}{% if ensaio.origem == 'simulado' %} <span class="selo">Dados simulados</span>{% endif %}</p>{% endif %}</div>
       <div class="corte" aria-hidden="true"><div class="solo"></div><div class="anel"></div><div class="regua"></div></div>
     </div>
-    <section class="indicadores" aria-label="Indicadores do ensaio">
-      <div><span>Último nível gravado</span><strong>{{ ultima.nivel_mm if ultima else '—' }} <small>mm</small></strong></div>
+    {% if ensaio %}
+    <section class="indicadores quatro" aria-label="Indicadores do ensaio">
+      <div><span>Última pressão do ar</span><strong>{{ ultima.pressao_ar_kpa if ultima else '—' }} <small>kPa</small></strong></div>
+      <div><span>Última pressão da coluna d’água</span><strong>{{ ultima.pressao_coluna_agua_kpa if ultima else '—' }} <small>kPa</small></strong></div>
       <div><span>Tempo da última leitura</span><strong>{{ ultima.tempo_ms if ultima else '—' }} <small>ms</small></strong></div>
       <div><span>Medições gravadas</span><strong>{{ linhas|length }}</strong></div>
     </section>
+    {% endif %}
     {% if not ensaio %}
     <section id="infiltrometros" class="cartao unidades-secao" aria-labelledby="titulo-unidades">
       <h2 id="titulo-unidades">Infiltrômetros</h2>
       <p>A ESP (gateway) recebe as leituras de todos os infiltrômetros e as repassa ao painel. Abra um infiltrômetro para ver só os ensaios, os indicadores, os gráficos e as leituras dele.</p>
       {% include "_gateways.jinja" %}
       {% include "_unidades.jinja" %}
+    </section>
+    {% if duplicados %}
+    <section class="cartao alerta" role="alert">
+      <h2>Ensaios ativos em duplicidade</h2>
+      <p>Encerre os ensaios excedentes. Até lá, não é possível abrir um novo para: {% for i in duplicados %}<a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=i) }}">{{ i }}</a>{{ ', ' if not loop.last }}{% endfor %}.</p>
+    </section>
+    {% endif %}
+    <section id="visao-geral" class="cartao" aria-labelledby="titulo-visao">
+      <h2 id="titulo-visao">Visão geral da coleta</h2>
+      <label for="visao-campanha">Campanha</label>
+      <select id="visao-campanha" data-escolhida="{{ campanhas[0].campaign_id if campanhas else '' }}">
+        {% for c in campanhas %}<option value="{{ c.campaign_id }}">{{ c.name }} · {{ c.created_at[:16]|replace('T', ' ') }}</option>{% endfor %}
+      </select>
+      <p id="visao-aviso" class="ajuda" role="status" aria-live="polite">{{ '' if campanhas else 'Nenhuma campanha registrada. Gere dados de teste ou inicie um ensaio.' }}</p>
+      <div id="visao-conteudo"{% if not campanhas %} hidden{% endif %}>
+        <p><span id="visao-origem" class="selo"{% if not campanhas or campanhas[0].origin != 'simulado' %} hidden{% endif %}>Dados simulados</span></p>
+        <div class="acoes"><a id="visao-baixar" class="botao" href="{{ url_for('api.exportar_campanha', identificador=campanhas[0].campaign_id) if campanhas else '#' }}">Baixar CSV geral</a></div>
+        <div class="rolagem"><table aria-label="Última leitura de cada infiltrômetro da campanha"><thead><tr><th>Infiltrômetro</th><th>Estado</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Medições</th></tr></thead><tbody id="visao-corpo"></tbody></table></div>
+        <div class="graficos-lado">
+          <div><h3>Pressão do ar × tempo</h3><svg id="visao-ar" class="grafico-svg" role="img" aria-label="Pressão do ar em kPa de cada infiltrômetro ao longo do tempo"></svg></div>
+          <div><h3>Pressão da coluna d’água × tempo</h3><svg id="visao-agua" class="grafico-svg" role="img" aria-label="Pressão da coluna d’água em kPa de cada infiltrômetro ao longo do tempo"></svg></div>
+        </div>
+        <p class="legenda">O tempo é o de cada equipamento, contado desde o início do próprio ensaio; os relógios não são sincronizados.</p>
+      </div>
+      <noscript><p>Ative o JavaScript para ver a comparação. O CSV geral pode ser baixado pelo botão acima.</p></noscript>
     </section>
     {% endif %}
     <div class="grade">
@@ -73,7 +101,8 @@
           {% if ensaio.encerrado %}<a class="botao" href="/painel">Configurar novo ensaio</a>
           {% else %}<button id="encerrar">Encerrar ensaio</button>{% endif %}
           <a class="secundario" href="/painel/{{ ensaio.id }}">Atualizar leituras</a>
-          {% if linhas %}<a class="secundario" href="{{ url_for('pages.baixar_csv', identificador=ensaio.id) }}">Baixar CSV</a>{% endif %}
+          {% if linhas %}{% if ensaio.infiltrometro_id %}<a class="secundario" href="{{ url_for('api.exportar_ensaio', identificador=ensaio.id) }}">Baixar CSV</a>{% endif %}
+          <a class="secundario" href="{{ url_for('pages.baixar_csv', identificador=ensaio.id) }}">Baixar CSV bruto</a>{% endif %}
         </div>
         {% if not linhas %}
         <p>O CSV ficará disponível após a primeira leitura. Para experimentar agora, crie uma simulação separada com cinco leituras.</p>
@@ -102,32 +131,28 @@
         {% endif %}
         <p id="aviso" role="status" aria-live="polite"></p>
       </section>
-      {% if ensaio %}<section class="cartao grafico"><h2>Nível ao longo do tempo</h2>
-        <div class="eixo">Nível (mm)</div>
-        <div class="plot"><span>Gráfico previsto para o Dia 4</span></div>
-        <div class="eixo tempo">Tempo (ms)</div>
-      </section>{% endif %}
     </div>
     {% if ensaio %}
     <section id="registros" class="cartao tabela"><h2>Medições do ensaio</h2>
-      <div class="rolagem"><table aria-label="Medições em ordem de gravação"><thead><tr><th>Sequência</th><th>Tempo (ms)</th><th>Nível (mm)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Recebido em</th></tr></thead>
-      <tbody>{% for linha in linhas %}<tr><td>{{ linha.sequencia }}</td><td>{{ linha.tempo_ms }}</td><td>{{ linha.nivel_mm or '—' }}</td><td>{{ linha.pressao_ar_kpa or '—' }}</td><td>{{ linha.pressao_coluna_agua_kpa or '—' }}</td><td>{{ linha.recebido_em or '—' }}</td></tr>
-      {% else %}<tr><td class="vazio" colspan="6">{{ 'Aguardando a primeira medição.' if ensaio and not ensaio.encerrado else 'Nenhuma medição registrada.' }}</td></tr>{% endfor %}</tbody></table></div>
+      <div class="rolagem"><table aria-label="Medições em ordem de gravação"><thead><tr><th>Sequência</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Recebido em</th>{% if legado %}<th>Nível (mm, legado)</th>{% endif %}</tr></thead>
+      <tbody>{% for linha in linhas %}<tr><td>{{ linha.sequencia }}</td><td>{{ linha.tempo_ms }}</td><td>{{ linha.pressao_ar_kpa or '—' }}</td><td>{{ linha.pressao_coluna_agua_kpa or '—' }}</td><td>{{ linha.recebido_em or '—' }}</td>{% if legado %}<td>{{ linha.nivel_mm or '—' }}</td>{% endif %}</tr>
+      {% else %}<tr><td class="vazio" colspan="{{ 6 if legado else 5 }}">{{ 'Aguardando a primeira medição.' if ensaio and not ensaio.encerrado else 'Nenhuma medição registrada.' }}</td></tr>{% endfor %}</tbody></table></div>
     </section>
     {% else %}
     <section id="historico" class="cartao tabela"><h2>Histórico de medições</h2>
       {% if historico %}
       <div class="rolagem">
         <table aria-label="Ensaios por última gravação do CSV">
-          <thead><tr><th>Ensaio</th><th>Infiltrômetro</th><th>Última gravação do CSV</th><th>Estado</th><th>Leituras</th><th>Arquivo</th></tr></thead>
+          <thead><tr><th>Ensaio</th><th>Infiltrômetro</th><th>Campanha</th><th>Última gravação do CSV</th><th>Estado</th><th>Leituras</th><th>Arquivo</th></tr></thead>
           <tbody>{% for item in historico %}
             <tr>
               <td><a href="{{ url_for('pages.painel', identificador=item.id) }}#registros">{{ item.nome }}</a><small class="codigo-curto">{{ item.id[:8] }}</small></td>
               <td>{% if item.infiltrometro_id %}<a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=item.infiltrometro_id, ensaio=item.id) }}">{{ item.infiltrometro_id }}</a>{% else %}—{% endif %}{% if item.origem == 'simulado' %} <span class="selo">simulado</span>{% endif %}</td>
+              <td>{{ nomes_campanhas.get(item.campanha_id, 'Sem campanha (histórico)') }}</td>
               <td>{{ item.gravacao.strftime('%d/%m/%Y %H:%M') }}</td>
               <td>{{ 'Encerrado' if item.encerrado else 'Ativo' }}</td>
               <td>{{ item.quantidade }}</td>
-              <td>{% if item.quantidade %}<a href="{{ url_for('pages.baixar_csv', identificador=item.id) }}">Baixar CSV</a>{% else %}Sem medições{% endif %}</td>
+              <td>{% if item.quantidade %}{% if item.infiltrometro_id %}<a href="{{ url_for('api.exportar_ensaio', identificador=item.id) }}">Baixar CSV</a> · {% endif %}<a href="{{ url_for('pages.baixar_csv', identificador=item.id) }}">CSV bruto</a>{% else %}Sem medições{% endif %}</td>
             </tr>
           {% endfor %}</tbody>
         </table>
