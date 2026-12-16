@@ -5,29 +5,34 @@ import logging
 from flask import Flask, request
 from werkzeug.exceptions import InternalServerError
 
-from armazenamento import Conflito
-from infiltro.core.exceptions import ConflictError, ValidationError
+from infiltro.core.exceptions import ConflictError, StorageError, ValidationError
 
 logger = logging.getLogger(__name__)
 
 
 def register_error_handlers(app: Flask) -> None:
-    """400 (validação, com log), 404 e 409 em JSON; 500 em JSON nas rotas ``/api`` e HTML nas páginas."""
+    """400 (corpo v0), 404, 409 e 503 em JSON (com ``codigo``); 500 em JSON nas rotas ``/api`` e HTML nas páginas."""
 
     @app.errorhandler(404)
     @app.errorhandler(FileNotFoundError)
     def inexistente(erro):
-        return {"erro": "Ensaio ou rota inexistente."}, 404
+        return {"erro": "Ensaio ou rota inexistente.", "codigo": "inexistente"}, 404
 
     @app.errorhandler(ValidationError)
     def invalido(erro):
         logger.warning("Payload recusado em %s %s: %s %s", request.method, request.path, erro, erro.context)
-        return {"erro": str(erro)}, 400
+        return {"erro": str(erro)}, 400  # corpo v0 fixado por teste: sem "codigo"
 
-    @app.errorhandler(Conflito)
     @app.errorhandler(ConflictError)
     def conflito(erro):
-        return {"erro": str(erro)}, 409
+        logger.warning("Recusado (409) em %s %s: %s", request.method, request.path, erro)
+        return {"erro": str(erro), "codigo": erro.code}, 409
+
+    @app.errorhandler(StorageError)
+    def armazenamento_indisponivel(erro):
+        logger.error("Falha de armazenamento em %s %s: %s", request.method, request.path, erro, exc_info=erro)
+        return {"erro": "Falha temporária de armazenamento; nada foi confirmado. Tente novamente.",
+                "codigo": erro.code}, 503
 
     @app.errorhandler(InternalServerError)
     def erro_interno(erro):

@@ -8,12 +8,12 @@ não se confunde com ensaios ou equipamentos. Migra para o armazenamento na A08.
 
 import json
 import logging
-import os
-import tempfile
 from pathlib import Path
 from uuid import UUID
 
+from infiltro.core.exceptions import StorageError
 from infiltro.modules.experiment.models import Campaign
+from infiltro.modules.storage.atomic import write_bytes_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -54,25 +54,12 @@ class JsonCampaignStore:
         caminho = self._path(campaign.campaign_id)
         if caminho is None:
             raise ValueError(f"campanha_id inválido: {campaign.campaign_id!r}")
-        self.folder.mkdir(parents=True, exist_ok=True)
-        descritor, temporario = tempfile.mkstemp(dir=self.folder, prefix=PREFIX, suffix=".tmp")
         try:
-            with os.fdopen(descritor, "w", encoding="utf-8") as arquivo:
-                json.dump(campaign.to_json(), arquivo, ensure_ascii=False, indent=2)
-                arquivo.flush()
-                os.fsync(arquivo.fileno())
-            os.replace(temporario, caminho)
-        except BaseException:
-            Path(temporario).unlink(missing_ok=True)
-            raise
-        try:
-            pasta = os.open(self.folder, os.O_RDONLY)
-        except OSError:
-            return
-        try:
-            os.fsync(pasta)
-        finally:
-            os.close(pasta)
+            self.folder.mkdir(parents=True, exist_ok=True)
+            conteudo = json.dumps(campaign.to_json(), ensure_ascii=False, indent=2).encode("utf-8")
+            write_bytes_atomic(caminho, conteudo, prefix=PREFIX)
+        except OSError as erro:
+            raise StorageError(f"Falha ao gravar a campanha {campaign.campaign_id}: {erro}") from erro
 
     def _load(self, caminho: Path) -> Campaign | None:
         try:

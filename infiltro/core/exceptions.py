@@ -21,3 +21,17 @@ class ValidationError(InfiltroError):
 
 class ConflictError(InfiltroError):
     """Operação incompatível com o estado atual, como um segundo ensaio ativo (HTTP 409)."""
+
+    code = "conflito"
+
+
+class SessionIntegrityError(ConflictError):
+    """Arquivo de um ensaio com defeito ambíguo: exige intervenção do operador (ADR-0008)."""
+
+    code = "ensaio_requer_intervencao"
+
+
+class StorageError(InfiltroError):
+    """Falha de I/O do armazenamento; nada foi confirmado e o reenvio é seguro (HTTP 503)."""
+
+    code = "falha_de_armazenamento"

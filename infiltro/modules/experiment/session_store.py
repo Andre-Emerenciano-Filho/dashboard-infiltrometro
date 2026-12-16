@@ -1,11 +1,11 @@
 """Ensaios sobre o armazenamento CSV atual (``EnsaiosCSV``), sem mudar o layout (ADR-0003).
 
-Adaptador provisório até a A08 encapsular o armazenamento.
+A gravação durável e o lock por ensaio ficam no ``CsvRepository`` (A08).
 """
 
 from typing import Any, Protocol
 
-from armazenamento import COLUNAS
+from infiltro.modules.storage.schema import COLUMNS
 from infiltro.modules.experiment.models import Session
 
 
@@ -28,7 +28,7 @@ class CsvSessionStore:
 
     def create(self, device_id: str, name: str, origin: str, gateway_id: str | None,
                campaign_id: str | None) -> str:
-        return str(self._storage.criar(COLUNAS, name, infiltrometro=device_id, origem=origin, gateway=gateway_id,
+        return str(self._storage.criar(COLUMNS, name, infiltrometro=device_id, origem=origin, gateway=gateway_id,
                                        campanha=campaign_id))
 
     def close(self, session_id: str) -> None:

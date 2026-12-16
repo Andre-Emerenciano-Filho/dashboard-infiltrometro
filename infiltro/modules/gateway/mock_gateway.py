@@ -15,7 +15,7 @@ from typing import Any
 
 from infiltro.core.identifiers import is_valid_device_id, is_valid_gateway_id
 from infiltro.modules.gateway.series import SyntheticSeries
-from infiltro.modules.gateway.transport import GatewayTransport, GatewayTransportError
+from infiltro.modules.gateway.transport import GatewayRejectedError, GatewayTransport, GatewayTransportError
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +157,10 @@ class MockGateway:
         for tentativa in range(1, self._max_attempts + 1):
             try:
                 return self._transport.post("/api/medicoes", corpo)
-            except GatewayTransportError:
+            except (GatewayTransportError, GatewayRejectedError) as erro:
+                # 503 é falha temporária sem gravação (ADR-0010): o reenvio é seguro.
+                if isinstance(erro, GatewayRejectedError) and erro.status != 503:
+                    raise
                 if tentativa == self._max_attempts:
                     raise
                 logger.warning("[%s] %s sequência %d sem confirmação; reenviando (%d/%d)", self.gateway_id,
