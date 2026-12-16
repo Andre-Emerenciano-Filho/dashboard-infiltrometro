@@ -2,6 +2,8 @@
 
 - **Data:** 15/12/2026. **Situação:** proposta. O lado do servidor está implementado e verificado com mensagens simuladas; **nada foi acordado com a equipe de ESP/LoRa nem testado em hardware**.
 - Tipos, limites e códigos HTTP de cada campo: [contrato de dados](data_contract.md). Este documento trata só do comportamento do gateway.
+- Passo a passo para o firmware, com exemplos executáveis: [guia da ESP32](GUIA_INTEGRACAO_ESP32.md).
+- O comportamento de emissor (fila, reenvio, falhas) pode ser ensaiado com `simulador.py --emular-esp` (Plano D).
 
 ## 1. Dois enlaces
 

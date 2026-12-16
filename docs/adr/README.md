@@ -20,7 +20,8 @@ Formato: contexto, alternativas, decisão proposta, justificativa, consequência
 | [0014](0014-consulta-incremental.md) | Consulta incremental por ordem de chegada | Implementada | B03 |
 | [0015](0015-disponibilidade-e-selecao-explicita.md) | Disponibilidade por ESP e seleção explícita | Implementada | C03, C04 |
 | [0016](0016-encerramento-por-campanha-e-bruto-geral.md) | Encerramento preso à campanha e CSV bruto geral | Implementada | C05, C06 |
+| [0017](0017-emulador-da-esp-e-consolidado-completo.md) | Emulador da ESP e consolidado completo | Implementada | D04, D07 |
 
-Os ADRs 0013 e 0014 registram decisões do Plano B, e os 0015 e 0016 do Plano C; aguardam aprovação do responsável.
+Os ADRs 0013 e 0014 registram decisões do Plano B, e os 0015 e 0016 do Plano C, e o 0017 do Plano D; aguardam aprovação do responsável.
 
 Referências comuns: [`../architecture.md`](../architecture.md), [`../validation/A01_RELATORIO_AUDITORIA.md`](../validation/A01_RELATORIO_AUDITORIA.md) (problemas P-xx, mapa R01–R20, sondagens Pxx).

@@ -171,6 +171,7 @@ A alternativa de renomear para `app/` e remover `app.py` no mesmo passo foi cons
 │       ├── gateway/
 │       │   ├── transport.py       # GatewayTransport (Protocol), HttpTransport, InProcessTransport
 │       │   ├── mock_gateway.py    # MockGateway, SyntheticSeries
+│       │   ├── esp_emulator.py    # emissor com fila e reenvio, para ensaiar a ESP (Plano D)
 │       │   └── simulation_runner.py  # SimulationRunner: execuções em segundo plano, com limite e cancelamento
 │       ├── devices/
 │       │   ├── device_registry.py # DeviceRegistry: infiltrômetros e gateways conhecidos (dados + configuração)

@@ -48,7 +48,9 @@ def painel(identificador=None, ambiente=None):
     ativos = Counter(e["infiltrometro_id"] for e in historico if e["infiltrometro_id"] and not e["encerrado"])
     registro = rt.devices_of(atual.origin)
     gateways = registro.list_gateways() if painel_geral else []
-    ocupada = rt.experiments.active_campaign(ajustes.gateways[0]) if painel_geral else None
+    ocupadas = [g for g in ajustes.gateways  # ESPs que uma simulação está usando
+                if (c := rt.experiments.active_campaign(g)) is not None and c.origin == "simulado"
+                ] if painel_geral else []
     extras = {"novo": novo_ensaio(atual), "ativas": [c for c in campanhas if c.active]} if painel_geral else {}
     return render_template(
         "painel.jinja", **extras, ensaio=ensaio, ambiente=atual, ambientes=environments.SELECTABLE,
@@ -60,7 +62,7 @@ def painel(identificador=None, ambiente=None):
         defeituosos=[e for e in todos if e.get("defeito") and e["origem"] in (atual.origin, None)],
         unidades=[d.to_summary() for d in registro.list_devices()] if painel_geral else [],
         resumo_gateways=gateways, estado_coleta=environments.collection_state(atual, gateways),
-        simulacao_ocupa=ocupada is not None and ocupada.origin == "simulado")
+        esps_ocupadas=ocupadas)
 
 
 @bp.app_template_filter("medida")
@@ -104,7 +106,9 @@ def novo_ensaio(ambiente) -> dict:
     esp = pedida if pedida in gateways else (elegiveis[0] if len(elegiveis) == 1 else
                                              (gateways[0] if len(gateways) == 1 else None))
     itens = disponibilidade.of(esp) if esp else None
-    return {"gateways": gateways, "elegiveis": elegiveis, "esp": esp, "nome": nome_sugerido(ambiente),
+    ocupada = runtime().experiments.active_campaign(esp) if esp else None
+    return {"gateways": gateways, "elegiveis": elegiveis, "esp": esp, "coleta": ocupada,
+            "nome": nome_sugerido(ambiente),
             "descoberta": itens is not None, "itens": [a.to_json() for a in itens or ()]}
 
 
@@ -198,29 +202,22 @@ def gerar_simulacao():
     plural = "s" if len(equipamentos) > 1 else ""
     nome = nome_do_formulario(
         f"Simulação de teste · {len(equipamentos)} equipamento{plural} via {gateway} · {quantidade} leituras")
+    rt.experiments.ensure_gateway_free(gateway)  # nenhum formulário entra numa coleta em andamento
     if request.form.get("selecao") == "cartoes":
-        ativa = rt.experiments.active_campaign(gateway)
-        if ativa is not None:  # um início novo não entra, sem aviso, na coleta de outra aba
-            return {"erro": f"A {gateway} já tem a coleta “{ativa.name}” em andamento. "
-                            "Acompanhe-a ou encerre-a antes de iniciar outra."}, 409
         rt.availability("simulado").ensure_selectable(gateway, equipamentos)
     if intervalo and rt.simulation_runner.active() >= rt.settings.max_simulations:
         return {"erro": f"Já há {rt.settings.max_simulations} simulações em andamento. Aguarde uma terminar."}, 409
-    campanha, ensaios = rt.experiments.start_sessions(equipamentos, name=nome, origin="simulado",
-                                                      gateway_id=gateway, created_by="painel")
-    app = current_app._get_current_object()
+    ensaios = {}
     try:
-        if intervalo:
-            # Tempo real: as leituras continuam chegando com o navegador fechado.
-            def trabalho(parar):
-                gateway_simulado = panel_gateway(app, equipamentos, gateway, intervalo, sleep=parar.wait)
-                try:
-                    gateway_simulado.run(quantidade, stop=parar, sessions=ensaios)
-                finally:  # o painel abriu os ensaios: uma falha no envio não os deixa abertos
-                    _encerrar(rt, ensaios)
-
-            rt.simulation_runner.start(campanha.campaign_id, trabalho)
-        else:
+        # Abrir e registrar a thread são um passo só: um encerramento não passa no meio.
+        with rt.experiments.lifecycle():
+            campanha, ensaios = rt.experiments.start_sessions(equipamentos, name=nome, origin="simulado",
+                                                              gateway_id=gateway, created_by="painel",
+                                                              exclusive=True)
+            if intervalo:
+                _simular_em_tempo_real(rt, campanha, ensaios, equipamentos, gateway, quantidade, intervalo)
+        if not intervalo:
+            app = current_app._get_current_object()
             panel_gateway(app, equipamentos, gateway, 0, step_ms=1000).run(quantidade, sessions=ensaios)
     except SimulationLimitError as erro:
         _encerrar(rt, ensaios)
@@ -229,6 +226,20 @@ def gerar_simulacao():
         _encerrar(rt, ensaios)  # sem abertura parcial silenciosa; o erro segue para o log e a resposta
         raise
     return redirect(url_for("pages.painel_campanha", identificador=campanha.campaign_id), code=303)
+
+
+def _simular_em_tempo_real(rt, campanha, ensaios, equipamentos, gateway, quantidade, intervalo):
+    """Tempo real: as leituras continuam chegando com o navegador fechado."""
+    app = current_app._get_current_object()
+
+    def trabalho(parar):
+        gateway_simulado = panel_gateway(app, equipamentos, gateway, intervalo, sleep=parar.wait)
+        try:
+            gateway_simulado.run(quantidade, stop=parar, sessions=ensaios)
+        finally:  # o painel abriu os ensaios: uma falha no envio não os deixa abertos
+            _encerrar(rt, ensaios)
+
+    rt.simulation_runner.start(campanha.campaign_id, trabalho)
 
 
 def _encerrar(rt, ensaios):

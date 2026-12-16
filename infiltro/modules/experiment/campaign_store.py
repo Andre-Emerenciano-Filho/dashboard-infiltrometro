@@ -56,7 +56,8 @@ class JsonCampaignStore:
             raise ValueError(f"campanha_id inválido: {campaign.campaign_id!r}")
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
-            conteudo = json.dumps(campaign.to_json(), ensure_ascii=False, indent=2).encode("utf-8")
+            dados = {**campaign.to_json(), "ensaios": list(campaign.sessions)}
+            conteudo = json.dumps(dados, ensure_ascii=False, indent=2).encode("utf-8")
             write_bytes_atomic(caminho, conteudo, prefix=PREFIX)
         except OSError as erro:
             raise StorageError(f"Falha ao gravar a campanha {campaign.campaign_id}: {erro}") from erro

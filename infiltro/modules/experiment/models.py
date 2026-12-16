@@ -22,6 +22,8 @@ class Campaign:
     created_at: str
     created_by: str
     closed_at: str | None = None
+    #: Ensaios abertos nela (vazio nas campanhas anteriores a este campo); só vai para o disco.
+    sessions: tuple[str, ...] = ()
 
     @property
     def active(self) -> bool:
@@ -38,7 +40,7 @@ class Campaign:
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> "Campaign":
         return cls(str(data["campanha_id"]), data["nome"], data.get("gateway_id"), data["origem"],
-                   data["criada_em"], data["criada_por"], data.get("encerrada_em"))
+                   data["criada_em"], data["criada_por"], data.get("encerrada_em"), tuple(data.get("ensaios") or ()))
 
 
 @dataclass(frozen=True)

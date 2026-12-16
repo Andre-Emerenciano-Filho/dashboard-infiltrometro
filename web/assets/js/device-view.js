@@ -89,14 +89,16 @@ export function iniciarPaginaIndividual() {
   const aviso = document.querySelector("#aviso");
   const series = new Series();
   const tabela = ensaio ? new TabelaDeMedicoes(legado) : null;
+  const manual = document.querySelector(".atualizar-manual");
+  let completo = false; // ensaio encerrado já carregado
 
-  async function atualizar() {
+  async function atualizar(forcar = false) {
     const { infiltrometros } = await pedir(comOrigem("/api/infiltrometros", origem));
     atualizarCartoes('.unidade[data-id', infiltrometros, "infiltrometro_id");
     const unidade = infiltrometros.find((u) => u.infiltrometro_id === infiltrometro);
     if (unidade) mostrarEstado(unidade);
     // Só desenha o que pertence a este equipamento e a este ensaio, depois de juntar as fatias.
-    let falta = Boolean(ensaio);
+    let falta = Boolean(ensaio) && (!completo || forcar);
     let ultimo = null;
     const novas = [];
     let recomecou = false;
@@ -109,13 +111,19 @@ export function iniciarPaginaIndividual() {
       novas.push(...dados.novas);
       ultimo = dados;
     }
-    if (ultimo) mostrarEnsaio({ medicoes: ultimo.medicoes, novas, recomecou }, tabela);
+    if (ultimo) {
+      mostrarEnsaio({ medicoes: ultimo.medicoes, novas, recomecou }, tabela);
+      completo = Boolean(ultimo.encerrado);
+      if (manual) manual.hidden = !completo;
+    }
     const ativo = unidade?.ensaio_ativo;
     document.querySelector("#novo-ensaio").hidden = !ativo || ativo.id === ensaio;
     aviso.textContent = "";
   }
 
-  repetir(atualizar, INTERVALO_MS, (erro) => {
+  const falhou = (erro) => {
     aviso.textContent = "⚠ Sem conexão com o servidor. Tentando de novo… (" + erro.message + ")";
-  });
+  };
+  document.querySelector("#ensaio-atualizar")?.addEventListener("click", () => atualizar(true).catch(falhou));
+  repetir(() => atualizar(), INTERVALO_MS, falhou);
 }

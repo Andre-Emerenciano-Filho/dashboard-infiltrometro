@@ -33,14 +33,14 @@ function limites(valores, comFolga) {
 }
 
 // series: [{ pontos: [[x, y]], classe }]
-export function desenhar(svg, series, rotuloX) {
+export function desenhar(svg, series, rotuloX, vazio = "Sem leituras para desenhar") {
   const L = 640, A = 220, m = { esq: 62, dir: 20, topo: 12, base: 34 };
   svg.setAttribute("viewBox", `0 0 ${L} ${A}`);
   svg.replaceChildren();
   const todos = series.flatMap((s) => s.pontos);
   if (!todos.length) {
     svg.append(elemento("text", { x: L / 2, y: A / 2, "text-anchor": "middle", class: "vazio-grafico" },
-      "Sem leituras para desenhar"));
+      vazio));
     return;
   }
   const [x0, x1] = limites(todos.map((p) => p[0]), false);

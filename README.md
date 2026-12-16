@@ -34,11 +34,11 @@ O servidor Flask escuta na porta **5000** (configurável). No cenário de campo 
 
 - **Comparar todos os infiltrômetros:** a **visão geral** mostra, por campanha, o estado de cada um, as duas pressões, o tempo e dois gráficos sobrepostos.
 - **Baixar os dados:** CSV individual (tempo e duas pressões), **CSV geral da campanha** (com `infiltrometro_id`) e CSV bruto.
-- **Iniciar e encerrar ensaios:** um ensaio e um CSV por infiltrômetro, vinculados ao gateway (`ESP-01`), com escolha de 1 a 4 equipamentos.
+- **Iniciar e encerrar coletas:** um ensaio e um CSV por infiltrômetro, vinculados ao gateway (`ESP-01`), para N equipamentos escolhidos em cartões.
 - **Acompanhar cada infiltrômetro separadamente:** página própria com indicadores, gráficos, tabela e estado **Online**, **Offline** ou **Sem leituras**, atualizada a cada 3 s sem recarregar.
 - **Gravar sem o navegador aberto:** o servidor grava cada leitura válida no CSV antes de confirmar o recebimento. A gravação continua enquanto o Flask estiver rodando.
-- **Consultar o histórico e baixar CSV:** ensaios anteriores ficam disponíveis em **Histórico**, com download que abre no Excel.
-- **Gerar dados de teste:** o simulador envia leituras pela API, de uma vez ou uma por segundo, em tempo real.
+- **Consultar o histórico e baixar CSV:** coletas e ensaios anteriores continuam disponíveis, com download que abre no Excel.
+- **Ensaiar sem hardware:** pela **Simulação de ensaio** do painel ou pelo simulador de linha de comando, inclusive se comportando como a ESP (fila, reenvio e falhas).
 
 ---
 
@@ -114,10 +114,9 @@ dashboard-infiltrometro/
 ├── README.md
 ├── requirements.txt               # dependências de execução (fixadas)
 ├── requirements-dev.txt           # + ferramentas de desenvolvimento (Ruff, Playwright)
-├── tools/load_test.py             # coleta prolongada com falhas provocadas
+├── tools/                         # load_test.py (coleta prolongada) e plano_d_matrix.py (integração)
 ├── pyproject.toml                 # configuração do pytest e do Ruff (sem dependências)
 ├── .editorconfig
-├── Plano_Infiltrometros.xlsx      # acompanhamento por etapas A01–A15 (espelha docs/PLANO_ATIVIDADES.md)
 ├── app.py                         # fachada compatível: expõe app, dados e simulacoes
 ├── infiltro/                      # pacote da aplicação (migração incremental)
 │   ├── main.py                    # create_app: composition root Flask
@@ -145,7 +144,7 @@ dashboard-infiltrometro/
 │   ├── templates/                 # painel, página por infiltrômetro e parciais
 │   └── assets/                    # CSS, tema escuro e módulos ES em js/ (gráficos SVG)
 ├── tests/                         # testes automatizados (pytest); tests/infiltro/ para o pacote
-├── docs/                          # arquitetura, ADRs, UML, plano e validações
+├── docs/                          # índice em docs/README.md: contratos, guia, ADRs, UML, planos e validações
 └── dados/                         # gerada em uso; fora do Git
     ├── _campanha-<id>.json        # metadados da campanha
     ├── _logs/painel.log           # log rotativo local
@@ -170,7 +169,7 @@ dashboard-infiltrometro/
 | [infiltro/core/](infiltro/core/) | `Measurement` (medição imutável: três grandezas e metadados), formatos de ID e exceções do domínio. Sem Flask e sem I/O |
 | [infiltro/modules/devices/](infiltro/modules/devices/) | `DeviceManager` (registro automático, listas em ordem natural, resumo de infiltrômetros e gateways, falha de leitura isolada por equipamento com `diagnostico` e log), `Device` e `connection_status.compute` (regra online/offline, função pura). Só lê o armazenamento |
 | [infiltro/modules/experiment/](infiltro/modules/experiment/) | `ExperimentManager` (abertura de ensaios, uma campanha ativa por gateway, um ensaio ativo por infiltrômetro, encerramento idempotente, tudo sob lock), `Campaign`/`Session`, `JsonCampaignStore` (gravação atômica) e `CsvSessionStore` |
-| [infiltro/modules/gateway/](infiltro/modules/gateway/) | `MockGateway` (ESP principal simulada, N infiltrômetros intercalados, falhas determinísticas), `GatewayTransport` com `HttpTransport` e `InProcessTransport`, `SyntheticSeries` e `SimulationRunner` (limite e cancelamento das simulações do painel) |
+| [infiltro/modules/gateway/](infiltro/modules/gateway/) | `MockGateway` (ESP principal simulada, N infiltrômetros intercalados, falhas determinísticas), `EspEmulator` (fila, reenvio e falhas por semente), `GatewayTransport` com `HttpTransport` e `InProcessTransport`, `SyntheticSeries` e `SimulationRunner` (limite e cancelamento das simulações do painel) |
 | [infiltro/modules/distribution/](infiltro/modules/distribution/) | `GatewayReceiver` (validação estrutural dos payloads) e `DataRouter` (encaminha a medição ao repositório e acrescenta contexto às recusas) |
 | [infiltro/modules/storage/](infiltro/modules/storage/) | `CsvRepository`: um lock por ensaio, gravação com `fsync`, deduplicação e lacunas, snapshot consistente e recuperação de linha final incompleta (`recovery.py`) |
 | [infiltro/modules/export/](infiltro/modules/export/) | `CsvExporter`: CSV individual simplificado e CSV geral da campanha, gerados sob demanda dos CSVs individuais |
@@ -179,8 +178,8 @@ dashboard-infiltrometro/
 | [selecao.py](selecao.py) | Seleção da quantidade de equipamentos, do gateway e do modo de envio com `match`/`case` |
 | [simulador.py](simulador.py) | Linha de comando do gateway simulado; mantém as funções legadas (`leitura_simulada`, `simular`, `simular_varios`, `simular_gateway`) |
 | [iniciar_painel.py](iniciar_painel.py) | Inicia o servidor (`--host`, `--rede`, `--porta`) |
-| [web/templates/](web/templates/) | `painel.jinja`, `infiltrometro.jinja`, `_ambiente.jinja`, `_historico.jinja`, `_defeito.jinja`, `_origem.jinja`, `_unidades.jinja`, `_gateways.jinja` e `_selecao.jinja` (seletor de gateway e quantidade, compartilhado pela simulação e pelo controle de ensaios) |
-| [web/assets/](web/assets/) | `painel.css`, `tema.js`, `painel.js` e `infiltrometro.js` (pontos de entrada) e os módulos `js/` (`api`, `series`, `format`, `chart`, `controls`, `overview`, `device-view`) |
+| [web/templates/](web/templates/) | `painel.jinja`, `infiltrometro.jinja`, `_ambiente.jinja`, `_historico.jinja`, `_defeito.jinja`, `campanha.jinja`, `_visao.jinja`, `_cartoes.jinja`, `_recursos.jinja` e demais parciais |
+| [web/assets/](web/assets/) | `painel.css`, `tema.js`, `painel.js` e `infiltrometro.js` (pontos de entrada) e os módulos `js/` (`api`, `series`, `format`, `chart`, `controls`, `overview`, `device-view`, `campaign`, `selection`, `start-form`, `series-filter`, `restore`) |
 
 > A organização segue a [arquitetura](docs/architecture.md). `armazenamento.py`, `simulador.py`, `selecao.py` e `app.py` continuam na raiz como fachadas e utilitários compatíveis (ADR-0012).
 
@@ -254,7 +253,7 @@ No PowerShell, na pasta deste README:
 
 1. Conecte-se à mesma rede do computador que hospeda o painel.
 2. Peça o link exibido em **Endereço para outros computadores** e abra o link completo no navegador.
-3. Clique em **Histórico** para consultar os ensaios ou em **Gerar dados de teste** para criar uma simulação.
+3. Consulte o histórico em **Coleta em campo** ou crie uma simulação em **Simulação de ensaio**.
 
 O visitante precisa apenas de um navegador. Se o roteador atribuir outro endereço ao servidor, copie o novo link no painel.
 
@@ -299,6 +298,8 @@ A tela real ainda **não foi validada com equipamento**: sem a ESP, ela só most
 Em **Configurações avançadas** escolhem-se as leituras por equipamento (5, 10 ou 20; padrão 20) e o envio (uma por segundo, ou todas de uma vez). O inventário simulado padrão é uma `ESP-01` com cinco infiltrômetros online e um offline. Ele é definido em `Settings.simulated_inventory`; os testes usam, por exemplo, `parse_layout("ESP-01:5:1,ESP-02:3:0")` (ESP, online, offline), sem limite de quantidade. Com mais de uma ESP, escolhe-se antes a ESP; a troca descarta a seleção anterior.
 
 Se um infiltrômetro deixar de estar disponível entre a consulta e o início, o servidor recusa e o aviso aparece ao lado do botão (**Não iniciado. Revise a seleção.**), sem abrir ensaio algum.
+
+A barra com a quantidade selecionada e **Iniciar simulação** fica presa ao pé da tela enquanto o formulário está visível. Uma ESP com coleta em andamento é avisada ali e não aceita outra simulação. Na comparação de uma coleta, **Séries nos gráficos** escolhe quais infiltrômetros desenhar, sem alterar tabela, dados ou CSVs. Coletas e ensaios encerrados não são consultados sozinhos: use **Atualizar**.
 
 ### Coleta real (configuração manual)
 
@@ -373,7 +374,7 @@ Os valores são uma hipótese reversível, definida em `FACTOR`, `MINIMUM_S` e `
 
 ## 📡 Protocolo de Comunicação (API v0)
 
-> ⚠️ **Contrato provisório (`v0-provisorio`).** Formato, unidades e frequência definitivos serão alinhados com Anthony antes da coleta física. O dicionário de dados completo, com regras de validação, respostas de erro e compatibilidade, está em [docs/data_contract.md](docs/data_contract.md).
+> ⚠️ **Contrato provisório (`v0-provisorio`).** Formato, unidades e frequência definitivos serão alinhados com a equipe de hardware antes da coleta física. O dicionário de dados completo, com regras de validação, respostas de erro e compatibilidade, está em [docs/data_contract.md](docs/data_contract.md).
 
 Use o mesmo endereço e porta do painel, sem `/painel`. O simulador usa exatamente estas rotas, as mesmas previstas para a ESP32.
 
@@ -389,7 +390,7 @@ Use o mesmo endereço e porta do painel, sem `/painel`. O simulador usa exatamen
 | `GET /api/gateways` | Sem corpo | `200` com cada gateway: `online`, `ultima_leitura`, `segundos_desde`, `infiltrometros`, `infiltrometros_online`, `ensaios_ativos` e se há dados simulados |
 | `GET /api/gateways/{gateway_id}` | Sem corpo | `200` com o mesmo resumo; em `ensaios_ativos`, a ESP encontra o `ensaio_id` de cada infiltrômetro. `404` para gateway desconhecido e sem dados |
 | `GET /api/gateways/{gateway_id}/disponibilidade` | `?origem=simulado` ou `equipamento` (padrão) | `200` com presença, ocupação e motivo de cada infiltrômetro da ESP. No real, `descoberta: false` e lista vazia até a ESP informar presença |
-| `POST /api/gateways/{gateway_id}/encerrar` | Sem corpo | `200` com a lista `encerrados`: encerra de uma vez os ensaios ativos da ESP (mantida para clientes antigos) |
+| `POST /api/gateways/{gateway_id}/encerrar` | Sem corpo | `200` com a lista `encerrados`: **Descontinuada** (16/12/2026): encerra tudo o que estiver ativo na ESP; use `POST /api/campanhas/{id}/encerrar` ([contrato](docs/data_contract.md)) |
 | `GET /api/ensaios/{ensaio_id}/csv` | `?formato=simplificado` (padrão) ou `bruto` | CSV individual; `400` para outro formato, `404` se não existe |
 | `GET /api/campanhas` | Sem corpo | `200` com as campanhas, da mais recente para a mais antiga |
 | `GET /api/{campanhas,infiltrometros,gateways}?origem=` | `simulado` ou `equipamento` (opcional) | Só os dados dessa origem; em `gateways`, também `estado_coleta`. Outro valor: `400` |
@@ -504,7 +505,7 @@ O Ruff não aponta ocorrências. A antiga B905 de `armazenamento.py` saiu junto 
 | [tests/integration/](tests/integration/) | N = 1, 2, 4, 5 e 12 por HTTP real com perda, reenvio e reinício; limite de corpo, cabeçalhos, outra origem, `--host`, Ctrl+C e páginas sem endereço externo |
 | [tests/infiltro/test_app_factory.py](tests/infiltro/test_app_factory.py) | `create_app` com armazenamento injetado e apps isolados, erro 500 em JSON na API e HTML nas páginas, fachada `app.py` e ausência de imports circulares |
 
-Último resultado da suíte completa no Linux (Python 3.12.3, 15/12/2026, Plano C): **`389 passed`**, incluindo os testes de navegador, na pasta de trabalho e com a rede isolada (ver [relatório C10](docs/validation/C10_RELATORIO_FINAL.md)):
+Último resultado da suíte completa no Linux (Python 3.12.3, 16/12/2026): **`468 passed`**, incluindo os testes de navegador, com a rede isolada (ver [auditoria final](docs/validation/AUDITORIA_FINAL.md)):
 
 ```bash
 unshare -rn sh -c 'ip link set lo up && .venv/bin/python -m pytest -q'
@@ -540,31 +541,23 @@ A simulação em tempo real do painel roda no servidor (`SimulationRunner`): no 
 
 Se o simulador parar antes do encerramento, abra a página do ensaio e clique em **Encerrar ensaio**.
 
-### Registro metodológico para o artigo
+### Ensaiar a ESP principal (modo ESP)
 
-**Objetivo.** Verificar se uma leitura gerada por software pode atravessar a API local e ser recuperada no CSV com seu número de sequência e nível de água. O Dia 1 estabeleceu o armazenamento por ensaio. O Dia 2 acrescentou abertura, recepção, validação, controle de duplicidade, encerramento e simulação.
+`simulador.py --emular-esp` envia pelo mesmo HTTP que a ESP usará, com fila, reenvio com espera crescente, falhas repetíveis pela semente e um registro independente para conferir os CSVs:
 
-**Procedimento e resultado (Dias 1 e 2).** No Windows, com Python 3.12, a suíte dos dois dias retornou `5 passed`. No teste ponta a ponta, o simulador enviou cinco mensagens por HTTP, com pausa configurada em zero. Ao reler o CSV, o teste confirmou as sequências de 1 a 5 e os níveis de 100, 99,5, 99, 98,5 e 98 mm, além do marcador de encerramento. Doze requisições concorrentes com a mesma leitura produziram uma linha, uma resposta de criação e onze confirmações de duplicidade. A suíte também verificou dados inválidos, conflito de sequência e rejeição de nova leitura após reabrir um ensaio encerrado.
+```bash
+.venv/bin/python simulador.py --emular-esp --total 5 --quantidade 30 --intervalo 1 --seed 7 --falhas duplicada,atraso,perda_resposta,queda --registro registro.jsonl
+```
 
-**Dia 2 da planilha (contrato v0 e duas unidades).** O simulador abre um ensaio para `INF-01` e outro para `INF-02` e envia as leituras em paralelo pela API. Os testes conferem que cada leitura cai no CSV do próprio infiltrômetro, que uma leitura com o par infiltrômetro × ensaio trocado é recusada, que 12 retransmissões simultâneas geram uma linha, que 100 envios intercalados de dois ensaios não se misturam e que uma sequência fora de ordem é gravada sem inventar as ausentes. Resultado no Linux (Python 3.12): `10 passed`.
-
-**Interface do Dia 3.** O Flask monta a tabela e os indicadores a partir das linhas gravadas no CSV do ensaio selecionado. O último nível e o tempo correspondem à última linha em ordem de gravação. O teste de integração cria um ensaio nomeado, envia uma leitura conhecida, verifica os valores na página e reabre o ensaio encerrado a partir dos arquivos.
-
-**Dados de teste do painel.** No modo **De uma vez**, a geração usa um intervalo virtual fixo de um segundo e as séries de cada equipamento. Essas leituras passam pelas rotas `/api` do próprio servidor, com a mesma validação das leituras do hardware, em vez de serem gravadas direto no armazenamento. Tempos e níveis são sintéticos e servem para conferir indicadores, tabela e exportação de CSV.
-
-**Visão por infiltrômetro (Dia 3, itens 3.04, 3.06 e 3.07, e Dia 4, itens 4.02 a 4.06 e 4.08).** Cada infiltrômetro tem uma página própria com seletor, indicadores, lista de ensaios, gráficos e tabela só do ensaio escolhido, atualizados via `fetch()`. Os testes conferem a lista com estado e ensaio ativo, que a página do `INF-02` não mostra leituras do `INF-01`, a escolha de um ensaio anterior, a recusa de um ensaio de outra unidade (`404`), a transição para offline com leituras a cada 20 s (online aos 59 s, offline aos 61 s) e a leitura da cauda de um CSV de 2.000 linhas. No navegador, com o simulador enviando a cada 1 s, a tabela do `INF-02` passou de 8 para 15 leituras sem recarregar, e o estado mudou de Online para Offline cerca de 10 s depois do fim do envio, enquanto o `INF-01`, parado, aparecia Offline. Resultado no Linux (Python 3.12): `16 passed`. Os gráficos usam SVG próprio; Chart.js (4.01) não foi necessário até aqui.
-
-**Quantidade de equipamentos do ensaio (14/12/2026).** O formulário **Testar com dados simulados** ganhou **Quantidade de equipamentos** (1 a 4), **Leituras por equipamento** e **Envio das leituras**. [selecao.py](selecao.py) faz a seleção com `match`/`case`: aceita inteiro, texto com dígitos ou `todos`, recusa `True`/`False`, decimais, vazio e valores fora da faixa, e devolve os primeiros IDs da lista; também converte o modo de envio em intervalo (`agora` = 0 s, `tempo-real` = 1 s). A rota `POST /painel/simular` aceita os campos `equipamentos` e `envio` (sem eles, vale 1 equipamento e envio de uma vez). As rotas `/api` não mudaram. Resultado no Linux (Python 3.12): `43 passed`. No navegador, com 3 equipamentos e envio em tempo real, `INF-01` a `INF-03` ficaram Online e o `INF-04` não recebeu ensaio; cada CSV terminou com 5 leituras, cerca de 1 s entre elas, e o marcador de encerramento.
-
-**Controle de ensaios com uma única ESP (14/12/2026).** O cenário previsto passou a ser uma só ESP recebendo os dados de todos os infiltrômetros. O **Controle de ensaios** ganhou o seletor de quantidade (`_selecao.jinja`) e a escolha do gateway. A rota `POST /painel/ensaios` abre um ensaio por infiltrômetro escolhido, vinculado ao gateway, e recusa com `409` um infiltrômetro com ensaio ativo. O contrato ganhou `gateway_id` opcional e provisório e as rotas `/api/gateways`. O gateway fica nos metadados; o CSV não mudou. Resultado no Linux (Python 3.12): `55 passed`. No navegador, com 3 equipamentos iniciados via `ESP-01` e leituras para 2 deles, a ESP e `INF-01`/`INF-02` apareceram Online, `INF-03` como Sem leituras, e **Encerrar os 3 ensaios da ESP-01** encerrou todos.
-
-**Alcance do resultado.** Esta validação cobre o percurso do dado simulado em um computador. Calibração, precisão do sensor, comportamento da rede Wi-Fi e medições de campo dependem das etapas com equipamento físico. Para tornar as próximas execuções reproduzíveis, registre junto ao CSV original a data, o identificador do ensaio, a versão do código, a origem dos dados, o intervalo configurado, o total de leituras e eventuais interrupções.
+A matriz de integração (1, 5, 10 e 20 instrumentos, concorrência, falhas e reinício) roda num servidor temporário com `.venv/bin/python tools/plano_d_matrix.py --out relatorio.json`. Para quem vai programar o firmware: [guia da ESP32](docs/GUIA_INTEGRACAO_ESP32.md). Resultados: [relatório do Plano D](docs/validation/RELATORIO_PLANO_D.md). Nada disso substitui teste com hardware.
 
 ---
 
 ## ⏱️ Desempenho Medido
 
-Medição de 15/12/2026 em um computador de desenvolvimento (AMD Ryzen 5 5600, ext4), com o app Flask chamado em processo (sem rede), 5 infiltrômetros e dados simulados. Não há meta acordada e isto não mede a rede de campo.
+**Integração (16/12/2026, loopback, 30 leituras por instrumento).** Confirmação em torno de 2 ms com envio sequencial de 1 a 20 instrumentos; com 20 emissores simultâneos, p95 de 18,5 ms; pico de memória do servidor perto de 39 MiB; nenhuma leitura faltando, extra ou diferente ([relatório do Plano D](docs/validation/RELATORIO_PLANO_D.md)). Não é a frequência dos sensores nem uma capacidade máxima.
+
+**Consultas com históricos maiores.** Medição de 15/12/2026 em um computador de desenvolvimento (AMD Ryzen 5 5600, ext4), com o app Flask chamado em processo (sem rede), 5 infiltrômetros e dados simulados. Não há meta acordada e isto não mede a rede de campo.
 
 | Operação | 600 leituras por instrumento | 3.600 leituras por instrumento |
 | :--- | :---: | :---: |
@@ -595,6 +588,7 @@ O painel implementa as seguintes proteções:
 - Dados simulados ficam marcados com `origem: simulado` e identificados no painel. Ensaios antigos sem origem gravada aparecem como **Origem não identificada**.
 - Corpo de requisição limitado a 64 KiB; `POST` enviado por página de outra origem é recusado; respostas com `X-Content-Type-Options`, `Content-Security-Policy` e `Referrer-Policy`.
 - O modo de depuração é recusado quando o painel fica exposto na rede.
+- O CSV geral é recusado (`409`) em vez de sair incompleto se um ensaio da coleta sumir ou ficar ilegível.
 - Log no terminal, com infiltrômetro, ensaio e sequência nas recusas, sem o corpo completo da leitura.
 
 > ⚠️ **Sem login.** Qualquer pessoa com o link pode criar e encerrar ensaios. Exponha o painel (`--host` ou `--rede`) apenas em uma rede de confiança, como a rede local do laboratório ou a rede Wi-Fi de campo da ESP. A recusa por origem só protege contra páginas de terceiros abertas no navegador; quem alcança o servidor pode usar a API.
@@ -634,12 +628,15 @@ Monólito modular Flask, organizado por funcionalidade: a fonte (ESP ou `MockGat
 | [Arquitetura](docs/architecture.md) | Estado implementado, módulos, fluxos e desvios em relação ao desenho |
 | [Contrato de dados](docs/data_contract.md) | Campos, validação, erros, arquivos e exportações |
 | [Contrato de integração](docs/integration_contract.md) | Proposta ESP principal ↔ notebook e pendências |
-| [Registros de decisão](docs/adr/README.md) | 16 ADRs, com a situação de implementação |
+| [Guia da ESP32](docs/GUIA_INTEGRACAO_ESP32.md) | Passo a passo do firmware, com exemplos executáveis |
+| [Registros de decisão](docs/adr/README.md) | 17 ADRs, com a situação de implementação |
 | [Diagramas UML](docs/uml/README.md) | Casos de uso e sequência |
+| [Plano D](docs/PLANO_D_INTEGRACAO_JSON_CSV.md) | Do JSON ao CSV, D01–D10 ([relatório](docs/validation/RELATORIO_PLANO_D.md)) |
 | [Plano C](docs/PLANO_C_FRONTEND.md) | Frontend de campo, C01–C10 ([registro](docs/validation/PLANO_C_EXECUCAO.md), [relatório final](docs/validation/C10_RELATORIO_FINAL.md)) |
 | [Plano B](docs/PLANO_B_ESTABILIZACAO.md) | Estabilização, B01–B08 |
 | [Plano de atividades](docs/PLANO_ATIVIDADES.md) | Plano A (histórico) e F01 |
 | [Validação](docs/validation/) | Relatórios por etapa (A01–A15, B01–B08, C01–C10) e evidências |
+| [Índice dos documentos](docs/README.md) | Todos os documentos, incluindo auditorias |
 | [Changelog](CHANGELOG.md) | Mudanças visíveis |
 
 ---
@@ -649,7 +646,7 @@ Monólito modular Flask, organizado por funcionalidade: a fonte (ESP ou `MockGat
 - Nada foi validado com hardware: transporte, unidades, referências de pressão, frequência e sincronização são hipóteses.
 - Sem login e sem HTTPS.
 - Um único processo servidor por pasta de dados.
-- A coleta prolongada e o teste de carga não foram executados.
+- A coleta prolongada (B06) não foi executada; só houve rodadas curtas de integração.
 - O servidor lê o CSV inteiro a cada consulta, mesmo enviando só o que é novo (ver [Desempenho Medido](#-desempenho-medido)).
 - Windows: os iniciadores foram mantidos, mas esta versão só foi testada em Linux.
 - Os ambientes real e simulado foram verificados só com dados simulados e sem a ESP.
@@ -669,7 +666,7 @@ Monólito modular Flask, organizado por funcionalidade: a fonte (ESP ou `MockGat
 
 ## 📋 Pendências
 
-A alinhar com Anthony antes da fase com hardware:
+A alinhar com a equipe de hardware antes da fase física:
 
 - Formato, unidades e frequência definitivos do JSON.
 - Referência das pressões (absoluta ou manométrica), instalação e calibração dos sensores, e se o nível será medido ou calculado.

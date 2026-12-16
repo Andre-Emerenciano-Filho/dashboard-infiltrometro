@@ -5,8 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ unidade.infiltrometro_id }} · {{ ambiente.label }}</title>
-  <script src="{{ url_for('static', filename='tema.js') }}"></script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='painel.css') }}">
+  {% include "_recursos.jinja" %}
   <script type="module" src="{{ url_for('static', filename='infiltrometro.js') }}"></script>
 </head>
 <body>
@@ -82,6 +81,7 @@
       <div class="rolagem"><table aria-label="Medições, das mais recentes para as mais antigas"><thead><tr><th>Sequência</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Recebido em</th>{% if legado %}<th>Nível (mm, legado)</th>{% endif %}</tr></thead>
       <tbody id="corpo-medicoes" data-mostradas="{{ [linhas|length, linhas_iniciais]|min }}">{% for linha in (linhas[-linhas_iniciais:]|reverse) %}<tr><td>{{ linha.sequencia }}</td><td>{{ linha.tempo_ms|medida }}</td><td>{{ linha.pressao_ar_kpa|medida }}</td><td>{{ linha.pressao_coluna_agua_kpa|medida }}</td><td>{{ linha.recebido_em or '—' }}</td>{% if legado %}<td>{{ linha.nivel_mm|medida }}</td>{% endif %}</tr>
       {% else %}<tr><td class="vazio" colspan="{{ 6 if legado else 5 }}">{{ 'Aguardando a primeira medição.' if not ensaio.encerrado else 'Nenhuma medição registrada.' }}</td></tr>{% endfor %}</tbody></table></div>
+      <p class="atualizar-manual" hidden><button type="button" class="secundario" id="ensaio-atualizar">Atualizar</button> Ensaio encerrado: as leituras não são mais consultadas sozinhas.</p>
       <p class="ajuda" id="contagem-medicoes" aria-live="polite">{% if linhas %}Mais recentes primeiro: {{ [linhas|length, linhas_iniciais]|min }} de {{ linhas|length }} medições.{% endif %}</p>
       <button type="button" class="secundario" id="mais-medicoes"{% if linhas|length <= linhas_iniciais %} hidden{% endif %}>Mostrar 50 anteriores</button>
     </section>

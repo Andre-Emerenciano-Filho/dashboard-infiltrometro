@@ -16,6 +16,7 @@ import logging
 import threading
 import uuid
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from datetime import datetime
 
 from infiltro.core.exceptions import ConflictError
@@ -64,21 +65,30 @@ class ExperimentManager:
     def campaign(self, campaign_id: str) -> Campaign | None:
         return self._campaigns.get(campaign_id)
 
+    def lifecycle(self) -> threading.RLock:
+        """Lock de abertura e encerramento, para quem precisa compor uma operação maior com eles."""
+        return self._lock
+
     # ------------------------------------------------------------------ abertura
-    def ensure_can_start(self, device_ids: Iterable[str], origin: str, gateway_id: str | None) -> None:
-        """Levanta ``ConflictError`` se a abertura seria recusada (sem criar nada)."""
-        devices = tuple(device_ids)
-        with self._lock:
-            self._check_free(devices)
-            if gateway_id is not None:
-                self._check_origin(self.active_campaign(gateway_id), origin)
+    def ensure_gateway_free(self, gateway_id: str) -> None:
+        """Levanta ``ConflictError`` se a ESP já tiver uma coleta em andamento."""
+        ativa = self.active_campaign(gateway_id)
+        if ativa is not None:
+            raise ConflictError(f"A {gateway_id} já tem a coleta “{ativa.name}” em andamento. "
+                                "Acompanhe-a ou encerre-a antes de iniciar outra.")
 
     def start_sessions(self, device_ids: Iterable[str], *, name: str | None, origin: str,
-                       gateway_id: str | None, created_by: str = "painel") -> tuple[Campaign, dict[str, str]]:
-        """Abre um ensaio por infiltrômetro, todos na mesma campanha (tudo ou nada nas recusas)."""
+                       gateway_id: str | None, created_by: str = "painel",
+                       exclusive: bool = False) -> tuple[Campaign, dict[str, str]]:
+        """Abre um ensaio por infiltrômetro, todos na mesma campanha (tudo ou nada nas recusas).
+
+        Com ``exclusive``, a abertura não entra numa coleta que já esteja em andamento na ESP.
+        """
         devices = tuple(device_ids)
         self._validate(devices, origin, gateway_id, created_by)
         with self._lock:
+            if exclusive and gateway_id is not None:
+                self.ensure_gateway_free(gateway_id)
             self._check_free(devices)
             campanha = self.active_campaign(gateway_id) if gateway_id is not None else None
             self._check_origin(campanha, origin)
@@ -94,6 +104,9 @@ class ExperimentManager:
                 for device in devices:
                     criados[device] = self._sessions.create(device, name or f"Ensaio {device}", origin, gateway_id,
                                                             campanha.campaign_id)
+                # A lista permite ao consolidado perceber um ensaio que sumiu do disco.
+                campanha = replace(campanha, sessions=(*campanha.sessions, *criados.values()))
+                self._campaigns.save(campanha)
             except Exception:
                 for session_id in criados.values():
                     self._sessions.close(session_id)

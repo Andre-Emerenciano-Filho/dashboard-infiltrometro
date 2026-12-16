@@ -101,6 +101,11 @@ class DeviceManager:
             raise UnknownGatewayError(f"Gateway sem registro: {gateway_id}")
         return self._gateway_summary(gateway_id, sessoes, now or datetime.now().astimezone())
 
+    def session_status(self, session: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
+        """Estado de comunicação de um ensaio: só as leituras dele, sem as de outras coletas."""
+        return self._status(session["infiltrometro_id"], session if session["quantidade"] else None,
+                            now or datetime.now().astimezone())
+
     def _build(self, device_id: str, sessions: list[dict[str, Any]], now: datetime) -> Device:
         recente = next((s for s in sessions if s["quantidade"]), None)  # historico(): mais recente primeiro
         return Device(device_id, tuple(sessions), self._status(device_id, recente, now))

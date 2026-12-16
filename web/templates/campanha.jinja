@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ campanha.name }} · {{ ambiente.label }}</title>
-  <script src="{{ url_for('static', filename='tema.js') }}"></script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='painel.css') }}">
+  {% include "_recursos.jinja" %}
   <script type="module" src="{{ url_for('static', filename='campanha.js') }}"></script>
 </head>
 <body>
   {% set base = url_for('pages.painel', ambiente=ambiente.key if ambiente.origin else 'real') %}
   {% set totais = resumo.totais %}
   {% set participantes = resumo.participantes %}
-  {% set bloqueado = totais.com_falha|length > 0 %}
+  {% set ausentes = resumo.ensaios_ausentes|default([]) %}
+  {% set bloqueado = totais.com_falha|length > 0 or ausentes|length > 0 %}
   {% set bruto_geral = url_for('api.exportar_campanha', identificador=campanha.campaign_id, formato='bruto') %}
   {{ cabecalho(ambiente, ambientes, [('Participantes', '#participantes'), ('Arquivos', '#downloads'), ('Leituras', '#visao-geral'), ('Histórico', base ~ '#historico')]) }}
   <main id="principal" data-origem="{{ ambiente.origin or '' }}" data-campanha="{{ campanha.campaign_id }}" data-ativa="{{ 'sim' if campanha.active else '' }}">
@@ -24,7 +24,7 @@
       {% if campanha.active %}
       <p class="acao-topo"><button type="button" class="principal encerrar-campanha" data-campanha="{{ campanha.campaign_id }}" data-gateway="{{ campanha.gateway_id or '' }}" data-ensaios="{{ participantes|rejectattr('encerrado')|list|length }}" data-nome="{{ campanha.name }}" data-simulacao="{{ 'sim' if simulacao_rodando else '' }}">Encerrar coleta</button></p>
       {% elif bloqueado %}
-      <p class="sub falha-topo">⚠ Consolidado bloqueado: {{ totais.com_falha|join(', ') }} requer intervenção. Os arquivos individuais íntegros continuam disponíveis.</p>
+      <p class="sub falha-topo">⚠ Consolidado bloqueado: {{ (totais.com_falha + ausentes)|join(', ') }} requer intervenção. Os arquivos individuais íntegros continuam disponíveis.</p>
       <p class="acao-topo"><a class="principal" href="#downloads">Ver arquivos individuais</a></p>
       {% elif totais.medicoes %}
       <p class="acao-topo"><a class="principal" id="baixar-bruto-geral" href="{{ bruto_geral }}">Baixar CSV bruto geral</a></p>
@@ -35,6 +35,7 @@
       </div>
       <div class="corte" aria-hidden="true"><div class="solo"></div><div class="anel"></div><div class="regua"></div></div>
     </div>
+    {% if ausentes %}<p class="falha" role="alert">⚠ Ensaio(s) desta coleta sem arquivo ou metadados legíveis: {{ ausentes|join(', ') }}. Não apague nada em dados/.</p>{% endif %}
     <p id="aviso-servidor" class="falha alerta-servidor" role="alert" hidden></p>
     <p id="aviso" class="aviso-controle" role="status" aria-live="polite"></p>
 
@@ -52,7 +53,7 @@
         <li><a class="unidade participante" data-id="{{ p.infiltrometro_id }}" data-ensaio="{{ p.ensaio_id }}" data-estado="{{ p.estado }}" href="{{ url_for('pages.painel_infiltrometro', infiltrometro=p.infiltrometro_id, ensaio=p.ensaio_id) }}">
           <strong>{{ p.infiltrometro_id }}</strong>
           <span class="situacao"><i aria-hidden="true"></i><span class="estado-participante">{{ p.estado }}</span></span>
-          <small class="detalhe-unidade"><span class="leituras">{{ p.medicoes }}</span> leitura{{ 's' if p.medicoes != 1 }}</small>
+          <small class="detalhe-unidade"><span class="leituras">{{ p.medicoes }}</span> leitura<span class="plural">{{ 's' if p.medicoes != 1 }}</span></small>
         </a></li>
         {% else %}<li>Nenhum ensaio nesta coleta.</li>{% endfor %}
       </ul>
@@ -61,9 +62,9 @@
     <section id="downloads" class="cartao" aria-labelledby="titulo-downloads">
       <h2 id="titulo-downloads">Arquivos</h2>
       {% if campanha.active %}<p class="ajuda">Coleta em andamento: cada arquivo é parcial, com o que foi gravado até o download.</p>{% endif %}
-      {% if not totais.medicoes %}<p>Sem leituras ainda: os arquivos teriam só o cabeçalho.</p>{% endif %}
+      {% if not totais.medicoes %}<p id="sem-leituras">Sem leituras ainda: os arquivos teriam só o cabeçalho.</p>{% endif %}
       <div class="acoes">
-        {% if bloqueado %}<p class="falha">O CSV geral está bloqueado enquanto {{ totais.com_falha|join(', ') }} exigir intervenção.</p>
+        {% if bloqueado %}<p class="falha">O CSV geral está bloqueado enquanto {{ (totais.com_falha + ausentes)|join(', ') }} exigir intervenção.</p>
         {% else %}<a class="botao" id="baixar-bruto-geral-lista" href="{{ bruto_geral }}">Baixar CSV bruto geral{{ ' (parcial)' if campanha.active }}</a>
         <a class="secundario" href="{{ url_for('api.exportar_campanha', identificador=campanha.campaign_id) }}">CSV geral simplificado</a>{% endif %}
       </div>

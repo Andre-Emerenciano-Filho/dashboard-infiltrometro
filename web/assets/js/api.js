@@ -17,10 +17,11 @@ export function comOrigem(rota, origem) {
 }
 
 // Repete a tarefa sem sobrepor execuções: a próxima só é agendada quando a anterior termina.
+// Uma tarefa que devolve ``false`` encerra a repetição (coleta encerrada).
 export function repetir(tarefa, intervaloMs, aoFalhar) {
   const rodar = async () => {
     try {
-      await tarefa();
+      if (await tarefa() === false) return;
     } catch (erro) {
       aoFalhar(erro);
     }

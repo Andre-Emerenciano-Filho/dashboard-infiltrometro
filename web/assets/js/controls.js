@@ -1,16 +1,23 @@
-// Controles: encerrar uma coleta (com confirmação), um ensaio ou os ensaios antigos de um gateway.
+// Controles: encerrar uma coleta (com confirmação), um ensaio ou os ensaios anteriores às campanhas.
 import { pedir } from "./api.js";
 
-async function executar(botao, rota, destino, aviso = document.querySelector("#aviso")) {
+async function executar(botao, rotas, destino, aviso = document.querySelector("#aviso")) {
   botao.disabled = true;
   if (aviso) aviso.textContent = "Encerrando…";
+  let feitos = 0;
   try {
-    const resposta = await pedir(rota, { method: "POST" });
+    let resposta;
+    for (const rota of [rotas].flat()) {
+      resposta = await pedir(rota, { method: "POST" });
+      feitos += 1;
+    }
     if (resposta?.ja_encerrada && aviso) aviso.textContent = "Esta coleta já estava encerrada; nenhuma outra foi afetada.";
     window.location.assign(destino);
     if (destino.startsWith(window.location.pathname + "#")) window.location.reload();
   } catch (erro) {
-    if (aviso) aviso.textContent = "⚠ Nada foi encerrado. Confira o servidor e tente de novo. " + erro.message;
+    const feito = feitos ? `Só ${feitos} ensaio${feitos === 1 ? " foi encerrado" : "s foram encerrados"}.`
+      : "Nada foi encerrado.";
+    if (aviso) aviso.textContent = `⚠ ${feito} Confira o servidor e tente de novo. ${erro.message}`;
     botao.disabled = false;
   }
 }
@@ -40,9 +47,10 @@ export function iniciarControles() {
       executar(botao, `/api/campanhas/${id}/encerrar`, `/painel/campanhas/${id}`);
     });
   }
-  for (const botao of document.querySelectorAll(".encerrar-gateway")) {
+  // Só os ensaios listados no botão: uma aba antiga não pode encerrar uma coleta aberta depois.
+  for (const botao of document.querySelectorAll(".encerrar-antigos")) {
     botao.addEventListener("click", () => executar(botao,
-      "/api/gateways/" + encodeURIComponent(botao.dataset.gateway) + "/encerrar",
+      botao.dataset.ensaios.split(" ").map((id) => `/api/ensaios/${id}/encerrar`),
       window.location.pathname + "#controle"));
   }
   const um = document.querySelector("#encerrar");

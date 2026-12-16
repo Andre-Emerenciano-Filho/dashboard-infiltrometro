@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 receiver = GatewayReceiver()
+# RFC 9745: instante (16/12/2026) desde o qual a rota antiga de encerramento está descontinuada.
+DEPRECATED_SINCE = "@1797379200"
 
 
 def medicao_json(linha):
@@ -119,16 +121,25 @@ def disponibilidade(gateway):
 
 @bp.post("/gateways/<gateway>/encerrar")
 def encerrar_gateway(gateway):
-    """Encerra de uma vez todos os ensaios ativos vinculados ao gateway (rota antiga, mantida).
+    """**Descontinuada** (ADR-0016): encerra tudo o que estiver ativo no gateway.
 
-    O painel usa ``POST /api/campanhas/<id>/encerrar``, presa à coleta exibida (C05).
+    Mantida com o mesmo corpo por compatibilidade. Como não diz qual coleta, um pedido
+    atrasado alcança a coleta seguinte; use ``POST /api/campanhas/<id>/encerrar``. A resposta
+    leva os cabeçalhos ``Deprecation`` e, havendo coleta ativa, ``Link`` para a substituta.
     """
     rt = runtime()
     try:
         rt.devices.gateway(gateway)
     except UnknownGatewayError:
         abort(404)
-    return {"gateway_id": gateway, "encerrados": rt.experiments.close_gateway(gateway)}
+    with rt.experiments.lifecycle():
+        ativa = rt.experiments.active_campaign(gateway)
+        encerrados = rt.experiments.close_gateway(gateway)
+    logger.warning("Rota descontinuada /api/gateways/%s/encerrar usada; prefira /api/campanhas/<id>/encerrar", gateway)
+    cabecalhos = {"Deprecation": DEPRECATED_SINCE}
+    if ativa is not None:
+        cabecalhos["Link"] = f'</api/campanhas/{ativa.campaign_id}/encerrar>; rel="successor-version"'
+    return {"gateway_id": gateway, "encerrados": encerrados}, cabecalhos
 
 
 @bp.get("/ensaios/<uuid:identificador>/medicoes")
@@ -225,7 +236,8 @@ def encerrar_campanha(identificador):
     """
     rt = runtime()
     campanha = _campanha_ou_404(identificador)
-    ativos = [s.session_id for s in rt.experiments.campaign_sessions(campanha.campaign_id) if not s.closed]
+    with rt.experiments.lifecycle():  # espera um início em andamento registrar a simulação
+        ativos = [s.session_id for s in rt.experiments.campaign_sessions(campanha.campaign_id) if not s.closed]
     if not rt.simulation_runner.cancel(campanha.campaign_id):
         logger.warning("Simulação da campanha %s não parou no prazo; encerrando os ensaios mesmo assim",
                        campanha.campaign_id)
@@ -249,9 +261,20 @@ def medicoes_campanha(identificador):
     return {**campanha.to_json(), "ensaios": ensaios}
 
 
+def _corpo_json():
+    """JSON do pedido; texto que não se deixa ler vira ``400`` (nunca ``500``)."""
+    try:
+        corpo = request.get_json(silent=True)
+    except RecursionError:
+        corpo = None
+    if corpo is None:
+        raise ValidationError("O corpo não é um JSON válido; envie um objeto.")
+    return corpo
+
+
 @bp.post("/ensaios")
 def iniciar():
-    pedido = receiver.parse_session_request(request.get_json(silent=True))
+    pedido = receiver.parse_session_request(_corpo_json())
     campanha, criados = runtime().experiments.start_sessions(
         [pedido.infiltrometro_id], name=pedido.nome, origin=pedido.origem, gateway_id=pedido.gateway_id,
         created_by="api_v0")
@@ -264,7 +287,7 @@ def medir():
     if not request.is_json:
         logger.warning("Recusado (415) em POST /api/medicoes: Content-Type %r", request.content_type)
         return {"erro": "Use Content-Type: application/json.", "codigo": "tipo_de_conteudo"}, 415
-    medicao = receiver.receive(request.get_json(silent=True))
+    medicao = receiver.receive(_corpo_json())
     resultado = DataRouter(runtime().storage).route(medicao)
     corpo = {"infiltrometro_id": medicao.infiltrometro_id, "ensaio_id": str(medicao.ensaio_id),
              "sequencia": medicao.sequencia, "resultado": resultado.status, "recebido_em": resultado.received_at,

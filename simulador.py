@@ -10,16 +10,19 @@ testes e o painel atual (gráfico de nível, até a A12/A13) dependem delas.
 """
 
 import argparse
+import json
 import math
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from pathlib import Path
 
 import requests
 
 from infiltro.config import configure_logging
 from infiltro.core.exceptions import InfiltroError
 from infiltro.core.identifiers import is_valid_device_id
+from infiltro.modules.gateway.esp_emulator import FAULTS, EspEmulator, FaultPlan
 from infiltro.modules.gateway.mock_gateway import MockGateway
 from infiltro.modules.gateway.series import DEFAULT_GATEWAY_IDS, SyntheticSeries, default_device_ids
 from infiltro.modules.gateway.transport import HttpTransport
@@ -156,6 +159,53 @@ def _ids_da_linha_de_comando(parser, args):
         parser.error(str(erro))
 
 
+def descobrir_ensaios(transporte, gateway, infiltrometros=()):
+    """Ensaios ativos da ESP, só numa coleta simulada (dados de teste nunca entram numa real)."""
+    estado = transporte.get(f"/api/gateways/{gateway}")
+    campanha = estado.get("campanha_ativa")
+    if not campanha:
+        raise ValueError(f"Não há coleta ativa em {gateway}. Abra uma no painel (Simulação) ou tire --descobrir.")
+    if campanha["origem"] != "simulado":
+        raise ValueError(f"A coleta ativa em {gateway} é de equipamento: o simulador não envia dados de teste a ela.")
+    # A lista da ESP pode trazer ensaios antigos, de fora desta coleta: valem só os participantes dela.
+    participantes = transporte.get(f"/api/campanhas/{campanha['campanha_id']}")["participantes"]
+    ativos = {p["infiltrometro_id"]: p["ensaio_id"] for p in participantes if not p["encerrado"]}
+    if infiltrometros:
+        ativos = {i: s for i, s in ativos.items() if i in infiltrometros}
+    if not ativos:
+        raise ValueError(f"Nenhum dos infiltrômetros pedidos tem ensaio ativo em {gateway}.")
+    return ativos
+
+
+def emular_esp(parser, args):
+    """Modo ESP (Plano D): fila, reenvio, falhas por semente e registro para conferência."""
+    falhas = frozenset(f for f in args.falhas.split(",") if f)
+    try:
+        plano = FaultPlan(falhas, args.seed, args.taxa)
+    except ValueError as erro:
+        parser.error(str(erro))
+    pedidos = ()
+    if args.total is not None or args.infiltrometros or args.equipamentos != "todos":
+        pedidos = _ids_da_linha_de_comando(parser, args)
+    with HttpTransport(args.url) as transporte:
+        if args.descobrir:
+            ensaios = descobrir_ensaios(transporte, args.gateway, pedidos)
+        else:
+            dispositivos = pedidos or INFILTROMETROS
+            ensaios = MockGateway(args.gateway, dispositivos, transporte).open_sessions()
+        emissor = EspEmulator(args.gateway, ensaios, transporte, seed=args.seed, plan=plano,
+                              interval_s=args.intervalo, step_ms=1000 if args.passo_ms is None else args.passo_ms,
+                              max_attempts=args.tentativas, ledger=args.registro)
+        relatorio = emissor.run(args.quantidade)
+        print(json.dumps(relatorio.summary(), ensure_ascii=False), flush=True)
+        if not args.descobrir and not relatorio.pendentes:  # com pendências, o ensaio fica aberto
+            for ensaio in ensaios.values():
+                transporte.post(f"/api/ensaios/{ensaio}/encerrar", {})
+    if relatorio.pendentes or relatorio.recusadas:
+        parser.exit(2, f"{len(relatorio.pendentes)} leitura(s) sem confirmação e {len(relatorio.recusadas)} "
+                       "recusada(s) pelo servidor; confira o resumo e o registro (--registro).\n")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Simular uma ESP (gateway) enviando leituras sintéticas de infiltrômetros à API local. "
@@ -178,13 +228,30 @@ def main():
                        help=f"ID da ESP que repassa as leituras de todos os infiltrômetros (padrão: {GATEWAYS[0]}).")
     envio.add_argument("--sem-gateway", action="store_true",
                        help="OBSOLETO: cada infiltrômetro envia por conta própria (modo antigo).")
+    esp = parser.add_argument_group("modo ESP (--emular-esp)")
+    esp.add_argument("--emular-esp", action="store_true",
+                     help="Comporta-se como a ESP: fila, reenvio com espera crescente e relatório.")
+    esp.add_argument("--descobrir", action="store_true",
+                     help="Envia aos ensaios já abertos no painel (só coleta simulada) e não os encerra.")
+    esp.add_argument("--falhas", default="", help="Separadas por vírgula: " + ", ".join(FAULTS) + ".")
+    esp.add_argument("--taxa", type=float, default=0.1, help="Fração das leituras atingidas por falha.")
+    esp.add_argument("--tentativas", type=int, default=8, help="Falhas seguidas antes de desistir no fim.")
+    esp.add_argument("--registro", type=Path, help="Arquivo (JSON por linha) com o gerado e cada tentativa.")
     args = parser.parse_args()
+    if not args.emular_esp and (args.descobrir or args.falhas or args.registro):
+        parser.error("--descobrir, --falhas e --registro exigem --emular-esp.")
     if args.quantidade < 1 or not math.isfinite(args.intervalo) or args.intervalo < 0:
         parser.error("Use quantidade positiva e intervalo finito não negativo.")
     if args.passo_ms is not None and args.passo_ms < 0:
         parser.error("Use passo-ms não negativo.")
-    selecionados = _ids_da_linha_de_comando(parser, args)
+    selecionados = () if args.emular_esp else _ids_da_linha_de_comando(parser, args)
     configure_logging()
+    if args.emular_esp:
+        try:
+            emular_esp(parser, args)
+        except (InfiltroError, requests.RequestException, ValueError, OSError) as erro:
+            parser.exit(1, f"Falha no modo ESP com {args.url}: {erro}\n")
+        return
     try:
         if args.sem_gateway:
             if not set(selecionados) <= set(SERIES):

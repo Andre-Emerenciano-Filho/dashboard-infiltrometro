@@ -86,6 +86,10 @@ Exige `Content-Type: application/json`; caso contrário, responde `415`.
 
 Os corpos de `404` e `409` ganharam o campo `codigo` (`inexistente`, `conflito`, `ensaio_requer_intervencao`). O `400` continua com o corpo v0, só `erro`.
 
+Um corpo que não se deixa ler como JSON (sintaxe, vazio, `null` ou aninhamento excessivo) recebe `400` com “O corpo não é um JSON válido; envie um objeto.” (Plano D). Antes, o aninhamento excessivo respondia `500`.
+
+Perfil recomendado para novos emissores: os sete campos mais `gateway_id`, sem `nivel_mm`; `sequencia` e `tempo_ms` em 32 bits sem sinal. O servidor não impõe limite superior (ver o relatório do Plano D, P1). Detalhes para o firmware: [guia da ESP32](GUIA_INTEGRACAO_ESP32.md).
+
 As mensagens de `400` do v0 foram preservadas, por exemplo `"tempo_ms deve ser um inteiro não negativo."`. Quando há mais de um erro no payload, a verificação segue esta ordem e a resposta informa o primeiro encontrado:
 
 1. campos;
@@ -132,6 +136,7 @@ Uma linha só está gravada quando termina em CRLF. Se o arquivo terminar numa l
 - Todos usam UTF-8 com BOM, `;`, ponto decimal e CRLF.
 - Cada arquivo é um *snapshot* do instante do pedido; no geral, todos os ensaios são fotografados juntos.
 - Ensaios no formato anterior ao v0 só têm o download bruto.
+- **Consolidado completo ou recusado (Plano D).** O arquivo da campanha em `dados/` passou a listar os ensaios abertos nela (`ensaios`, fora das respostas da API). Se um deles sumir ou ficar com metadados ilegíveis, os dois consolidados respondem `409` citando o ID; os individuais íntegros continuam disponíveis. Campanhas criadas antes disso não têm a lista e não são conferidas. `GET /api/campanhas/<id>` e a tela da coleta apontam os ausentes (`ensaios_ausentes`, campo presente só quando há algum).
 - **Bruto geral (C06).** Cada linha é uma linha persistida de um bruto individual, com o mesmo texto em cada coluna gravada (inclusive `nivel_mm` vazio ou preenchido em dados antigos); `campanha_id`, `gateway_id` e `origem` vêm dos metadados do ensaio. A projeção das linhas de um `ensaio_id` nas colunas do bruto individual é igual ao arquivo individual do mesmo instante. Nenhuma linha é criada, removida ou reordenada dentro do ensaio. O prefixo do nome é `simulado` ou `real` (origem `equipamento`), porque a origem não aparece no CSV simplificado.
 - `formato` aceita `simplificado` (padrão) e `bruto`; outro valor recebe `400`. Até o Plano B, o CSV geral ignorava o parâmetro e devolvia o simplificado.
 
@@ -147,7 +152,7 @@ Uma linha só está gravada quando termina em CRLF. Se o arquivo terminar numa l
 
 ## 9. Ensaios que requerem intervenção (B04)
 
-Um ensaio com metadados ilegíveis ou linha defeituosa volta com `defeito` (texto) em `GET /api/ensaios/<id>/medicoes` e na visão da campanha; valores ilegíveis saem como o texto gravado. Novas leituras recebem `409 ensaio_requer_intervencao`. O CSV geral da campanha recusa (`409`) enquanto houver linha defeituosa; com metadados ilegíveis o ensaio perde o vínculo com a campanha e fica fora dele.
+Um ensaio com metadados ilegíveis ou linha defeituosa volta com `defeito` (texto) em `GET /api/ensaios/<id>/medicoes` e na visão da campanha; valores ilegíveis saem como o texto gravado. Novas leituras recebem `409 ensaio_requer_intervencao`. O CSV geral da campanha recusa (`409`) enquanto houver linha defeituosa; com metadados ilegíveis o ensaio perde o vínculo com a campanha e fica fora dele. Se o arquivo for alterado depois de verificado pelo servidor e uma linha ficar sem tempo ou sequência legível, os CSVs simplificados (individual e geral) respondem `409`; o bruto individual continua disponível.
 
 ## 10. Disponibilidade por ESP (C03)
 
@@ -164,7 +169,8 @@ Um ensaio com metadados ilegíveis ou linha defeituosa volta com `defeito` (text
 - **Simulado:** a presença vem do inventário simulado (`Settings.simulated_inventory`, padrão `ESP-01` com cinco online e um offline; IDs seguem entre ESPs).
 - **Real:** a ESP ainda não informa presença (pendência B07). A resposta tem `descoberta: false` e lista vazia, e o painel mostra “Aguardando equipamento” com a configuração manual recolhida. Nada é inventado.
 - Gateway desconhecido para a origem: `404`. `origem` inválida: `400`.
-- O início por cartões (`POST /painel/simular` com `selecao=cartoes` e um `infiltrometro` por marcado) recusa com `409` se a ESP já tiver coleta ativa, e aplica a mesma regra no servidor: se algum ID deixou de ser selecionável, responde `409` com “Revise a seleção.” e o motivo por ID, sem abrir nenhum ensaio.
+- O início por cartões (`POST /painel/simular` com `selecao=cartoes` e um `infiltrometro` por marcado) aplica a regra de seleção no servidor: se algum ID deixou de ser selecionável, responde `409` com “Revise a seleção.” e o motivo por ID, sem abrir nenhum ensaio.
+- Todo `POST /painel/simular`, com cartões ou com os campos antigos, recusa com `409` se a ESP já tiver coleta ativa.
 
 ## 11. Resumo e encerramento da campanha (C05)
 
@@ -174,5 +180,8 @@ Um ensaio com metadados ilegíveis ou linha defeituosa volta com `defeito` (text
 - `participantes`: `infiltrometro_id`, `ensaio_id`, `nome`, `criado_em`, `encerrado`, `medicoes`, `ultima_leitura`, `estado` (“Aguardando primeira leitura”, “Recebendo”, “Sem comunicação”, “Falha de leitura” ou “Encerrado”) e, se houver, `defeito`;
 - `totais`: `participantes`, `comunicando`, `medicoes`, `ultima_leitura`, `com_falha` (lista de IDs).
 
-`POST /api/campanhas/<campanha_id>/encerrar` encerra só os ensaios ativos **daquela campanha** e interrompe a simulação em segundo plano dela, se houver. Resposta `200`: `{"campanha_id", "encerrados": [ensaio_id…], "ja_encerrada": bool, "estado": "encerrada"}`. Repetir o pedido, inclusive de uma página antiga, não alcança outra campanha do mesmo gateway. `POST /api/gateways/<id>/encerrar` continua disponível para clientes antigos.
+`POST /api/campanhas/<campanha_id>/encerrar` encerra só os ensaios ativos **daquela campanha** e interrompe a simulação em segundo plano dela, se houver. Resposta `200`: `{"campanha_id", "encerrados": [ensaio_id…], "ja_encerrada": bool, "estado": "encerrada"}`. Repetir o pedido, inclusive de uma página antiga, não alcança outra campanha do mesmo gateway. 
+### Descontinuada: `POST /api/gateways/<id>/encerrar`
+
+Desde 16/12/2026. Corpo e status não mudaram. Como o pedido não diz qual coleta, um pedido atrasado alcança a coleta seguinte da mesma ESP. A resposta leva `Deprecation: @1797379200` (RFC 9745) e, se havia coleta ativa, `Link: </api/campanhas/<id>/encerrar>; rel="successor-version"`; o uso é registrado no log. Substituta: `POST /api/campanhas/<id>/encerrar` (o `campanha_id` vem de `GET /api/gateways/<id>`, em `campanha_ativa`). Ensaios antigos sem campanha: `POST /api/ensaios/<id>/encerrar`. A remoção exige nova decisão do responsável; não há data.
 

@@ -43,14 +43,33 @@ class ExportFile:
     content: bytes
 
 
-def _arrival_rows(content: bytes) -> list[dict[str, str]]:
+def _arrival_rows(content: bytes, errors: str = "strict") -> list[dict[str, str]]:
     """Linhas do snapshot na ordem de chegada (a do arquivo), com o texto original."""
-    return list(csv.DictReader(io.StringIO(content.decode("utf-8-sig"), newline=""), delimiter=";"))
+    texto = content.decode("utf-8-sig", errors=errors)
+    return list(csv.DictReader(io.StringIO(texto, newline=""), delimiter=";"))
 
 
 def _rows(content: bytes) -> list[dict[str, str]]:
     """Linhas do snapshot, em ordem de ``tempo_ms`` e ``sequencia``, com o texto original."""
-    return sorted(_arrival_rows(content), key=lambda r: (int(r["tempo_ms"]), int(r["sequencia"])))
+    try:
+        return sorted(_arrival_rows(content), key=lambda r: (int(r["tempo_ms"]), int(r["sequencia"])))
+    except (TypeError, ValueError) as erro:  # arquivo alterado depois de verificado
+        raise SessionIntegrityError("Há uma linha sem tempo ou sequência legível: o ensaio requer intervenção. "
+                                    "O arquivo bruto continua disponível.") from erro
+
+
+def _rows_for_view(content: bytes) -> list[dict[str, str]]:
+    """Como ``_rows``, mas uma linha sem tempo legível vai para o fim em vez de interromper a leitura.
+
+    Só para a visão geral: os arquivos exportados continuam recusando o que não dá para ordenar.
+    """
+    def chave(row: dict[str, str]) -> tuple[int, int, int]:
+        try:
+            return 0, int(row["tempo_ms"]), int(row["sequencia"])
+        except (TypeError, ValueError):
+            return 1, 0, 0
+
+    return sorted(_arrival_rows(content, errors="replace"), key=chave)
 
 
 def _csv(columns: tuple[str, ...], rows: Iterable[dict[str, str]]) -> bytes:
@@ -99,7 +118,7 @@ class CsvExporter:
         ensaios = [s for s in self._repo.history() if s["campanha_id"] == campaign_id]
         return sorted(ensaios, key=lambda s: (natural_key(s["infiltrometro_id"]), s["criado_em"] or "", s["id"]))
 
-    def sessions_with_rows(self, campaign: Campaign, strict: bool = True, order=_rows,
+    def sessions_with_rows(self, campaign: Campaign, strict: bool = True, order=None,
                            ) -> list[tuple[dict[str, Any], list[dict[str, str]]]]:
         """Ensaios da campanha com as linhas de um mesmo corte.
 
@@ -107,6 +126,11 @@ class CsvExporter:
         geral), os demais seguem e o defeituoso volta com ``defeito`` para o operador.
         """
         ensaios = self.campaign_sessions(campaign.campaign_id)
+        ausentes = sorted(set(campaign.sessions) - {e["id"] for e in ensaios})
+        if strict and ausentes:
+            raise SessionIntegrityError(
+                "O consolidado sairia incompleto: ensaio(s) desta coleta sem arquivo ou metadados legíveis: "
+                f"{', '.join(ausentes)}. Os downloads individuais íntegros continuam disponíveis.")
         for ensaio in ensaios:
             try:
                 self._repo.index(ensaio["id"])  # nenhum ensaio é omitido em silêncio
@@ -115,4 +139,5 @@ class CsvExporter:
                     raise
                 ensaio["defeito"] = str(erro)
         conteudos = {str(i): c for i, c in self._repo.snapshot_many([s["id"] for s in ensaios]).items()}
+        order = order or (_rows if strict else _rows_for_view)
         return [(ensaio, order(conteudos[ensaio["id"]])) for ensaio in ensaios]

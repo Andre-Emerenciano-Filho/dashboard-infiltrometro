@@ -7,10 +7,14 @@
 </label></li>
 {%- endmacro %}
 
+{% macro contagem(novo) %}
+<p id="contagem" class="contagem" aria-live="polite">{% if novo.esp %}<strong>{{ novo.itens|selectattr('selecionavel')|list|length }}</strong> selecionado{{ 's' if novo.itens|selectattr('selecionavel')|list|length != 1 }} de {{ novo.itens|length }}{% else %}Escolha a ESP que vai repassar as leituras.{% endif %}</p>
+<p id="ocupacao" class="falha" role="status" data-coleta="{{ novo.coleta.name if novo.coleta else '' }}"{% if not novo.coleta %} hidden{% endif %}>{% if novo.coleta %}⚠ {{ novo.esp }} ocupada pela coleta “{{ novo.coleta.name }}”. <a href="{{ url_for('pages.painel_campanha', identificador=novo.coleta.campaign_id) }}">Acompanhar</a> ou encerre antes de iniciar.{% endif %}</p>
+{% endmacro %}
+
 {% macro cartoes(novo) %}
 {% set disponiveis = novo.itens|selectattr('selecionavel')|list %}
 <div class="contagem-linha">
-  <p id="contagem" class="contagem" aria-live="polite">{% if novo.esp %}<strong>{{ disponiveis|length }}</strong> selecionado{{ 's' if disponiveis|length != 1 }} de {{ novo.itens|length }}{% else %}Escolha a ESP que vai repassar as leituras.{% endif %}</p>
   <div class="acoes-selecao"{% if not novo.esp %} hidden{% endif %}>
     <button type="button" class="secundario" id="sel-disponiveis">Selecionar disponíveis</button>
     <button type="button" class="secundario" id="sel-limpar">Limpar</button>

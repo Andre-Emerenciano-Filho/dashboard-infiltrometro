@@ -3,6 +3,7 @@
 import { comOrigem, pedir, repetir } from "./api.js";
 import { classeDeCor, desenhar, pontos } from "./chart.js";
 import { atualizarCartoes, linhaDeTabela, medida, situacao } from "./format.js";
+import { SeriesFilter } from "./series-filter.js";
 import { Series } from "./series.js";
 
 const INTERVALO_MS = 3000;
@@ -36,31 +37,41 @@ function preencherCampanhas(seletor, campanhas) {
   if (campanhas.some((c) => c.campanha_id === escolhida)) seletor.value = escolhida;
 }
 
-function mostrarCampanha(dados, equipamentos, redesenhar) {
+function marcaDeCor(indice) {
+  const cor = document.createElement("i");
+  cor.className = "cor " + classeDeCor(indice);
+  cor.setAttribute("aria-hidden", "true");
+  return cor;
+}
+
+function desenharSeries(dados, filtro) {
+  const ids = [...new Set(dados.ensaios.map((e) => e.infiltrometro_id))];
+  filtro.atualizar(ids, marcaDeCor);
+  for (const [campo, alvo, rotulo] of [
+    ["pressao_ar_kpa", "#visao-ar", "tempo (s) · pressão do ar (kPa)"],
+    ["pressao_coluna_agua_kpa", "#visao-agua", "tempo (s) · pressão da coluna d’água (kPa)"]]) {
+    const visiveis = dados.ensaios.filter((e) => filtro.visivel(e.infiltrometro_id))
+      .map((e) => ({ pontos: pontos(e.medicoes, campo), classe: classeDeCor(ids.indexOf(e.infiltrometro_id)) }));
+    desenhar(document.querySelector(alvo), visiveis, rotulo,
+      visiveis.length ? undefined : "Nenhuma série selecionada");
+  }
+}
+
+function mostrarCampanha(dados, equipamentos, daColeta) {
   const porId = new Map(equipamentos.map((e) => [e.infiltrometro_id, e]));
   const ids = [...new Set(dados.ensaios.map((e) => e.infiltrometro_id))];
-  const series = { pressao_ar_kpa: [], pressao_coluna_agua_kpa: [] };
-  for (const ensaio of dados.ensaios) {
-    const classe = classeDeCor(ids.indexOf(ensaio.infiltrometro_id));
-    for (const campo of Object.keys(series)) {
-      series[campo].push({ pontos: pontos(ensaio.medicoes, campo), classe });
-    }
-  }
   const linhas = ids.map((id, indice) => {
     const proprios = dados.ensaios.filter((e) => e.infiltrometro_id === id);
     const atual = proprios.find((e) => !e.encerrado) || proprios[proprios.length - 1];
     const ultima = atual.medicoes[atual.medicoes.length - 1];
     return linhaDeTabela([marcador(indice, id, atual.ensaio_id),
-      proprios.some((e) => e.defeito) ? "⚠ Requer intervenção" : situacao(porId.get(id) || {}),
+      proprios.some((e) => e.defeito) ? "⚠ Requer intervenção"
+        // na tela da coleta, um ensaio encerrado não herda a comunicação de outra coleta
+        : daColeta && atual.encerrado ? "Encerrado" : situacao(porId.get(id) || {}),
       medida(ultima?.tempo_ms), medida(ultima?.pressao_ar_kpa), medida(ultima?.pressao_coluna_agua_kpa),
       proprios.reduce((total, e) => total + e.medicoes.length, 0)]);
   });
   document.querySelector("#visao-corpo").replaceChildren(...linhas);
-  if (redesenhar) { // sem leituras novas, os gráficos ficam como estão
-    desenhar(document.querySelector("#visao-ar"), series.pressao_ar_kpa, "tempo (s) · pressão do ar (kPa)");
-    desenhar(document.querySelector("#visao-agua"), series.pressao_coluna_agua_kpa,
-      "tempo (s) · pressão da coluna d’água (kPa)");
-  }
   const rotulo = document.querySelector("#visao-id");
   if (rotulo) rotulo.textContent = dados.campanha_id.slice(0, 8);
 }
@@ -79,11 +90,15 @@ export function iniciarVisaoGeral() {
   let series = new Series();
   let mostrada = null; // campanha cujas séries estão acumuladas
   const { origem } = document.querySelector("#principal").dataset;
+  const manual = secao.querySelector(".atualizar-manual");
+  let ultimo = null; // última resposta da campanha mostrada
+  let completa = null; // campanha encerrada já carregada: não é consultada de novo sozinha
+  const filtro = new SeriesFilter(secao.querySelector("#visao-series"), () => ultimo && desenharSeries(ultimo, filtro));
   const vazio = origem === "simulado"
     ? "Nenhuma campanha registrada. Inicie uma simulação."
     : "Nenhuma campanha registrada. Aguardando equipamento.";
 
-  async function atualizar() {
+  async function atualizar(forcar = false) {
     const pedido = ++pedidoAtual;
     let infiltrometros;
     if (fixa) {
@@ -107,6 +122,15 @@ export function iniciarVisaoGeral() {
     if (mostrada !== id) {
       series = new Series();
       mostrada = id;
+      ultimo = null;
+      completa = null;
+      filtro.trocar(id);
+    }
+    manual.hidden = completa !== id;
+    if (completa === id && !forcar) { // só os estados dos equipamentos continuam mudando
+      mostrarCampanha(ultimo, infiltrometros, Boolean(fixa));
+      aviso.textContent = ""; // o servidor respondeu: um aviso de queda anterior sai
+      return !fixa;
     }
     let dados;
     let mudou = false;
@@ -118,10 +142,15 @@ export function iniciarVisaoGeral() {
       }
       mudou ||= dados.mudou;
     } while (dados.falta);
-    mostrarCampanha(dados, infiltrometros, mudou);
+    ultimo = dados;
+    completa = dados.encerrada_em ? id : null;
+    manual.hidden = completa !== id;
+    mostrarCampanha(dados, infiltrometros, Boolean(fixa));
+    if (mudou || forcar) desenharSeries(dados, filtro); // sem leituras novas, os gráficos ficam como estão
     if (baixar) baixar.href = `/api/campanhas/${id}/csv`;
     if (abrir) abrir.href = `/painel/campanhas/${id}`;
     aviso.textContent = "";
+    return !(fixa && completa);
   }
 
   const falhou = (erro) => {
@@ -132,5 +161,6 @@ export function iniciarVisaoGeral() {
     seletor.dataset.escolhida = seletor.value;
     atualizar().catch(falhou);
   });
-  repetir(atualizar, INTERVALO_MS, falhou);
+  secao.querySelector("#visao-atualizar").addEventListener("click", () => atualizar(true).catch(falhou));
+  repetir(() => atualizar(), INTERVALO_MS, falhou);
 }

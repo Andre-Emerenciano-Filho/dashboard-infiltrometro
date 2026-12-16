@@ -96,7 +96,7 @@ class MockGateway:
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             raise ValueError("A quantidade de leituras deve ser um inteiro positivo.")
         if sessions is None:
-            sessions = self._open_sessions(name)
+            sessions = self.open_sessions(name)
         elif set(sessions) != set(self.device_ids):
             raise ValueError("Informe um ensaio aberto para cada infiltrômetro do gateway.")
         sessions = dict(sessions)
@@ -134,7 +134,7 @@ class MockGateway:
                     ", ".join(sessions.values()))
         return GatewayRunResult(sessions, results, cancelled)
 
-    def _open_sessions(self, name: str | None) -> dict[str, str]:
+    def open_sessions(self, name: str | None = None) -> dict[str, str]:
         """Abre um ensaio por infiltrômetro; se um for recusado, encerra os já abertos e propaga o erro."""
         sessions: dict[str, str] = {}
         try:

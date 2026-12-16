@@ -46,16 +46,24 @@ export function iniciarCampanha() {
       cartao.dataset.estado = p.estado;
       cartao.querySelector(".estado-participante").textContent = p.estado;
       cartao.querySelector(".leituras").textContent = p.medicoes;
+      cartao.querySelector(".plural").textContent = p.medicoes === 1 ? "" : "s";
     }
+    const encerrar = document.querySelector(".encerrar-campanha"); // o diálogo conta os ativos de agora
+    if (encerrar) encerrar.dataset.ensaios = resumo.participantes.filter((p) => !p.encerrado).length;
+    const semLeituras = document.querySelector("#sem-leituras");
+    if (semLeituras) semLeituras.hidden = resumo.totais.medicoes > 0;
     document.querySelector("#tot-medicoes").textContent = resumo.totais.medicoes;
     document.querySelector("#tot-comunicando").textContent = resumo.totais.comunicando;
     document.querySelector("#tot-ultima").textContent = hora(resumo.totais.ultima_leitura);
     if (ativa && !resumo.ativa) window.location.reload(); // término automático ou encerrada em outra tela
+    return resumo.ativa;
   }
 
-  repetir(atualizar, INTERVALO_MS, () => {
+  const falhou = () => {
     aviso.hidden = false;
     aviso.textContent = `⚠ Sem conexão com o servidor desde ${ultimaResposta.toLocaleTimeString("pt-BR")}. `
       + "Os valores abaixo podem estar desatualizados; nada foi encerrado.";
-  });
+  };
+  document.querySelector("#visao-atualizar")?.addEventListener("click", () => atualizar().catch(falhou));
+  repetir(atualizar, INTERVALO_MS, falhou);
 }

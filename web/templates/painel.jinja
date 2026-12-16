@@ -1,13 +1,12 @@
 {% from "_origem.jinja" import selo_origem %}
-{% from "_selecao.jinja" import seletor %}{% from "_cartoes.jinja" import cartoes %}{% from "_visao.jinja" import visao_geral %}
+{% from "_selecao.jinja" import seletor %}{% from "_cartoes.jinja" import cartoes, contagem %}{% from "_visao.jinja" import visao_geral %}
 {% from "_ambiente.jinja" import cabecalho %}{% from "_defeito.jinja" import aviso_defeito, lista_defeitos %}{% from "_historico.jinja" import tabela_historico %}<!doctype html>
 <html lang="pt-BR" data-ambiente="{{ ambiente.key }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ ambiente.label }} · {{ ambiente.title }}</title>
-  <script src="{{ url_for('static', filename='tema.js') }}"></script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='painel.css') }}">
+  {% include "_recursos.jinja" %}
   <script type="module" src="{{ url_for('static', filename='painel.js') }}"></script>
 </head>
 <body>
@@ -54,12 +53,8 @@
           {% else %}<strong class="esp-unica">{{ novo.esp }}</strong>{% endif %}
         </div>
         <div id="selecao" data-gateway="{{ novo.esp or '' }}">{{ cartoes(novo) }}</div>
-        <div class="linha-inicio">
-          <div class="campo-nome"><label for="nome-simulacao">Nome do ensaio</label>
-          <input id="nome-simulacao" name="nome" value="{{ novo.nome }}" maxlength="80" required></div>
-          <button type="submit" id="iniciar" class="iniciar"{% if not novo.itens|selectattr('selecionavel')|list %} disabled{% endif %}>Iniciar simulação</button>
-        </div>
-        <p id="novo-aviso" class="aviso-controle" role="alert"></p>
+        <div class="campo-nome"><label for="nome-simulacao">Nome do ensaio</label>
+        <input id="nome-simulacao" name="nome" value="{{ novo.nome }}" maxlength="80" required></div>
         <details id="avancado"><summary>Configurações avançadas</summary>
           <label for="quantidade">Leituras por equipamento</label>
           <select id="quantidade" name="quantidade">
@@ -71,19 +66,25 @@
             <option value="agora">De uma vez (1 s simulado entre leituras)</option>
           </select>
         </details>
+        <div class="barra-acao">
+          {{ contagem(novo) }}
+          <p id="novo-aviso" class="aviso-controle" role="alert"></p>
+          <button type="submit" id="iniciar" class="iniciar"{% if novo.coleta or not novo.itens|selectattr('selecionavel')|list %} disabled{% endif %}>Iniciar simulação</button>
+        </div>
       </form>
       {% else %}
       <p class="espera"><strong>Aguardando equipamento.</strong> A ESP ainda não informa quais infiltrômetros estão ligados: essa descoberta depende do acordo com a equipe do hardware.</p>
-      {% if simulacao_ocupa %}<p class="falha" role="status">⚠ A ESP está ocupada por uma simulação. Encerre-a no ambiente simulado antes de iniciar a coleta.</p>{% endif %}
       <details id="manual"><summary>Configuração manual</summary>
         <h3>Iniciar ensaio em campo</h3>
         <p class="falha">Presença não confirmada: os ensaios são abertos sem saber se os infiltrômetros estão ligados à ESP.</p>
-        <form id="config" class="form-novo" method="post" action="{{ url_for('pages.iniciar_com_equipamento') }}">
+        <form id="config" class="form-novo" method="post" action="{{ url_for('pages.iniciar_com_equipamento') }}" data-ocupadas="{{ esps_ocupadas|join(' ') }}">
           {{ seletor("controle-", infiltrometros, gateways, minimo_equipamentos) }}
           <label for="nome">Nome do ensaio</label>
           <input id="nome" name="nome" maxlength="80" required value="{{ novo.nome }}">
           <p>Cada infiltrômetro escolhido ganha um ensaio vazio, que recebe as leituras repassadas pela ESP. A ESP consulta os ensaios ativos em <code>/api/gateways/&lt;id&gt;</code>.</p>
-          <button type="submit"{% if simulacao_ocupa %} disabled{% endif %}>Iniciar coleta <span aria-hidden="true">→</span></button>
+          {% set ocupada = gateways and gateways[0] in esps_ocupadas %}
+          <p id="esp-ocupada" class="falha" role="status"{% if not ocupada %} hidden{% endif %}>⚠ A <span>{{ gateways[0] if ocupada }}</span> está ocupada por uma simulação. Encerre-a no ambiente simulado antes de iniciar a coleta.</p>
+          <button type="submit"{% if ocupada %} disabled{% endif %}>Iniciar coleta <span aria-hidden="true">→</span></button>
           <p id="novo-aviso" class="aviso-controle" role="alert"></p>
         </form>
       </details>
@@ -120,9 +121,10 @@
         {% if not linhas and ambiente.key == 'real' %}<p>Aguardando equipamento. O CSV ficará disponível após a primeira leitura.</p>{% endif %}
         {% if not linhas and ambiente.key != 'real' %}
         <p>O CSV ficará disponível após a primeira leitura. Para experimentar agora, crie uma simulação separada com cinco leituras.</p>
-        <form method="post" action="{{ url_for('pages.gerar_simulacao') }}">
+        <form class="form-novo" method="post" action="{{ url_for('pages.gerar_simulacao') }}">
           <input type="hidden" name="quantidade" value="5">
           <button type="submit">Iniciar simulação</button>
+          <p id="novo-aviso" class="aviso-controle" role="alert"></p>
         </form>
         {% endif %}
         {% else %}
@@ -133,9 +135,10 @@
             <button type="button" class="secundario encerrar-campanha" data-campanha="{{ c.campaign_id }}" data-gateway="{{ c.gateway_id or '' }}" data-ensaios="{{ n }}" data-nome="{{ c.name }}">Encerrar coleta</button></div>
         </div>
         {% else %}<p>{{ 'Simulação parada.' if ambiente.key == 'simulado' else 'Nenhuma coleta em andamento.' }}</p>{% endfor %}
-        {% for g in historico|selectattr('campanha_id', 'none')|rejectattr('encerrado')|map(attribute='gateway_id')|reject('none')|unique %}
+        {% set antigos = historico|selectattr('campanha_id', 'none')|rejectattr('encerrado')|list %}
+        {% for g in antigos|map(attribute='gateway_id')|reject('none')|unique %}
         <div class="ativos" data-gateway="{{ g }}"><p class="rotulo">Ensaios ativos anteriores às campanhas, via {{ g }}</p>
-          <div class="acoes"><button type="button" class="secundario encerrar-gateway" data-gateway="{{ g }}">Encerrar os ensaios antigos da {{ g }}</button></div></div>
+          <div class="acoes"><button type="button" class="secundario encerrar-antigos" data-ensaios="{{ antigos|selectattr('gateway_id', 'equalto', g)|map(attribute='id')|join(' ') }}">Encerrar os ensaios antigos da {{ g }}</button></div></div>
         {% endfor %}
         {% endif %}
         <p id="aviso" role="status" aria-live="polite"></p>

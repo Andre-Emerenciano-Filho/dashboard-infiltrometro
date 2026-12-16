@@ -96,10 +96,10 @@ def test_painel_recusa_escolha_invalida_sem_gravar(cliente, dados, campos):
 
 
 def test_tempo_real_continua_em_segundo_plano(cliente, dados):
-    antes = len(app.simulacoes)
+    antes = set(app.simulacoes)
     resposta = cliente.post("/painel/simular", data={"equipamentos": "2", "quantidade": "5", "envio": "tempo-real"})
     assert resposta.status_code == 303  # responde antes de terminar o envio
-    (tarefa,) = app.simulacoes[antes:]
+    (tarefa,) = [t for t in app.simulacoes if t not in antes]  # as terminadas saem da lista
     tarefa.join(timeout=15)
     assert not tarefa.is_alive()
     for infiltrometro in INFILTROMETROS[:2]:

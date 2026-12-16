@@ -41,7 +41,7 @@ class SimulationRunner:
             thread = threading.Thread(target=self._run, args=(label, work, parar), daemon=True,
                                       name=f"simulacao-{label}")
             self._stops[thread] = parar
-            self._threads.append(thread)
+            self._threads.append(thread)  # _run a retira ao terminar
             thread.start()
             return thread
 
@@ -74,5 +74,7 @@ class SimulationRunner:
         except Exception:  # noqa: BLE001 - a thread não tem a quem devolver o erro; fica no log
             logger.exception("Simulação em segundo plano interrompida (%s)", label)
         finally:
-            with self._lock:
-                self._stops.pop(threading.current_thread(), None)
+            with self._lock:  # nenhuma referência a threads terminadas
+                atual = threading.current_thread()
+                self._stops.pop(atual, None)
+                self._threads.remove(atual)

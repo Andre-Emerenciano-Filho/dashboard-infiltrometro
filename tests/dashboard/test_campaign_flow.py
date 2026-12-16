@@ -153,7 +153,7 @@ def test_pagina_antiga_nao_encerra_a_coleta_seguinte(ambiente):
     assert repetido == {"campanha_id": a, "encerrados": [], "ja_encerrada": True, "estado": "encerrada"}
     assert cliente.get(f"/api/campanhas/{b}").json["ativa"]
     pagina = cliente.get("/painel").text
-    assert f'data-campanha="{b}"' in pagina and "encerrar-gateway" not in pagina
+    assert f'data-campanha="{b}"' in pagina and "encerrar-antigos" not in pagina
 
 
 def test_encerrar_interrompe_a_simulacao_em_tempo_real_e_outra_termina(tmp_path):
@@ -204,3 +204,59 @@ def test_tela_da_coleta_ativa_e_sem_leituras(ambiente):
 ])
 def test_estados_dos_participantes(sessao, status, estado):
     assert participant_state(sessao, status) == estado
+
+
+def test_dois_inicios_simultaneos_na_mesma_esp_nao_se_fundem(ambiente):
+    app, _cliente, dados = ambiente
+    for _ in range(3):
+        respostas, largada = [], threading.Barrier(2)
+
+        def pedir(ids, respostas=respostas, largada=largada):
+            cliente = app.test_client()
+            largada.wait()
+            respostas.append(iniciar(cliente, ids))
+
+        tarefas = [threading.Thread(target=pedir, args=(ids,))
+                   for ids in (["INF-01", "INF-02"], ["INF-03", "INF-04"])]
+        for t in tarefas:
+            t.start()
+        for t in tarefas:
+            t.join()
+        assert sorted(r.status_code for r in respostas) == [303, 409], "duas abas caíram na mesma coleta"
+        campanha = next(r.location for r in respostas if r.status_code == 303).rsplit("/", 1)[1]
+        app.test_client().post(f"/api/campanhas/{campanha}/encerrar")
+
+
+def test_ultima_leitura_de_uma_coleta_nao_vem_de_outra(ambiente):
+    _app, cliente, _dados = ambiente
+    a = iniciar(cliente, ["INF-01"]).location.rsplit("/", 1)[1]
+    antes = cliente.get(f"/api/campanhas/{a}").json["totais"]["ultima_leitura"]
+    time.sleep(0.01)
+    iniciar(cliente, ["INF-01"])
+    assert cliente.get(f"/api/campanhas/{a}").json["totais"]["ultima_leitura"] == antes
+
+
+@pytest.mark.parametrize("linha", [b"2026-12-16T00:00:00-03:00;INF-01;x;9;abc;1;1;\r\n", b"linha;curta\r\n",
+                                   b"\xff\xfe;x\r\n"])
+def test_linha_sem_tempo_legivel_nao_derruba_a_visao_da_coleta(ambiente, linha):
+    _app, cliente, dados = ambiente
+    campanha = iniciar(cliente, ["INF-01", "INF-02"]).location.rsplit("/", 1)[1]
+    ensaio = cliente.get(f"/api/campanhas/{campanha}").json["participantes"][0]["ensaio_id"]
+    caminho = dados.pasta / "INF-01" / f"{ensaio}.csv"
+    caminho.write_bytes(caminho.read_bytes() + linha)
+    novo = create_app(lambda: EnsaiosCSV(dados.pasta), Settings()).test_client()
+    resposta = novo.get(f"/api/campanhas/{campanha}/medicoes")
+    assert resposta.status_code == 200
+    um, dois = resposta.json["ensaios"]
+    assert len(um["medicoes"]) == 6 and "defeito" in um and len(dois["medicoes"]) == 5
+
+
+def test_arquivo_alterado_depois_de_verificado_recusa_o_simplificado_com_409(ambiente):
+    _app, cliente, dados = ambiente
+    campanha = iniciar(cliente, ["INF-01"]).location.rsplit("/", 1)[1]
+    ensaio = cliente.get(f"/api/campanhas/{campanha}").json["participantes"][0]["ensaio_id"]
+    caminho = dados.pasta / "INF-01" / f"{ensaio}.csv"
+    caminho.write_bytes(caminho.read_bytes() + b"linha;curta\r\n")
+    for rota in (f"/api/ensaios/{ensaio}/csv", f"/api/campanhas/{campanha}/csv"):
+        resposta = cliente.get(rota)
+        assert resposta.status_code == 409 and "requer intervenção" in resposta.json["erro"]

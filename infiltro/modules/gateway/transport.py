@@ -41,9 +41,16 @@ class HttpTransport:
         self._timeout = timeout
 
     def post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        return self._request("post", path, json=body)
+
+    def get(self, path: str) -> dict[str, Any]:
+        """Consulta (descoberta dos ensaios ativos)."""
+        return self._request("get", path)
+
+    def _request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
         try:
-            resposta = self._session.post(self._base + path, json=body, timeout=self._timeout)
-        except (requests.Timeout, requests.ConnectionError) as erro:
+            resposta = getattr(self._session, method)(self._base + path, timeout=self._timeout, **kwargs)
+        except requests.RequestException as erro:
             raise GatewayTransportError(f"Sem resposta de {self._base}{path}: {erro}") from erro
         if resposta.status_code >= 400:
             try:
@@ -51,7 +58,10 @@ class HttpTransport:
             except ValueError:
                 corpo = resposta.text
             raise GatewayRejectedError(resposta.status_code, corpo)
-        return resposta.json()
+        try:
+            return resposta.json()
+        except ValueError as erro:  # resposta cortada: não há confirmação
+            raise GatewayTransportError(f"Resposta ilegível de {self._base}{path}: {erro}") from erro
 
     def close(self) -> None:
         if self._own_session:

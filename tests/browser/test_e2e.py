@@ -6,6 +6,7 @@ Sem Playwright (``requirements-dev.txt``) ou sem Google Chrome, os testes são p
 import csv
 import io
 from threading import Thread
+from urllib.parse import urlencode
 
 import pytest
 from werkzeug.serving import make_server
@@ -14,6 +15,7 @@ from armazenamento import EnsaiosCSV
 from infiltro.config import Settings
 from infiltro.main import create_app
 from infiltro.modules.gateway.mock_inventory import parse_layout
+from infiltro.modules.storage.schema import COLUMNS
 
 playwright = pytest.importorskip("playwright.sync_api")
 
@@ -591,3 +593,278 @@ def test_c09_celular_teclado_e_servidor_indisponivel(pagina, servidor):
     playwright.expect(pagina.locator("#estado-campanha")).to_have_text("Simulação em andamento")
     pagina.unroute("**/api/**")
     playwright.expect(aviso).to_be_hidden(timeout=10_000)
+
+
+# ---------------------------------------------------------------- Auditoria pós-Plano C
+def test_aud_atualizacao_da_esp_preserva_foco_aviso_e_envio(pagina, servidor):
+    pagina.goto("/painel/simulado")
+    pagina.focus(".escolha[data-id='INF-03'] input")
+    pagina.evaluate("document.querySelector('#sel-atualizar').click()")
+    pagina.wait_for_timeout(500)
+    assert pagina.evaluate("document.activeElement.value") == "INF-03"
+    pagina.uncheck(".escolha[data-id='INF-04'] input")
+    pagina.request.post("/api/ensaios", data={"infiltrometro_id": "INF-02", "gateway_id": "ESP-09",
+                                              "origem": "simulado"})
+    aviso = pagina.locator("#selecao-aviso")
+    for _ in range(2):  # o aviso de queda não some na atualização seguinte
+        pagina.click("#sel-atualizar")
+        pagina.wait_for_timeout(400)
+        playwright.expect(aviso).to_contain_text("INF-02 (em outro ensaio ativo) saiu da seleção")
+    pagina.check(".escolha[data-id='INF-04'] input")
+    playwright.expect(aviso).to_have_text("")
+    # sem edição do operador, o aviso sai quando o equipamento volta a ficar disponível
+    pagina.reload()
+    pagina.click("#titulo-novo")  # há coleta aberta: o formulário começa recolhido
+    ocupar = pagina.request.post("/api/ensaios", data={"infiltrometro_id": "INF-03", "gateway_id": "ESP-09",
+                                                       "origem": "simulado"}).json()
+    pagina.click("#sel-atualizar")
+    playwright.expect(aviso).to_contain_text("INF-03 (em outro ensaio ativo) saiu da seleção")
+    pagina.request.post(f"/api/ensaios/{ocupar['ensaio_id']}/encerrar")
+    pagina.click("#sel-atualizar")
+    playwright.expect(aviso).not_to_contain_text("saiu da seleção")
+    retidas = []
+    pagina.route("**/painel/simular", lambda rota: retidas.append(rota))
+    pagina.click("#iniciar")
+    pagina.click("#sel-atualizar")
+    pagina.wait_for_timeout(500)
+    assert pagina.locator("#iniciar").is_disabled()
+    retidas[0].abort()
+    playwright.expect(pagina.locator("#iniciar")).to_be_enabled()
+
+
+def test_aud_ensaio_simulado_sem_leituras_mostra_o_erro_na_pagina(pagina, servidor):
+    ensaio = pagina.request.post("/api/ensaios", data={"infiltrometro_id": "INF-01", "gateway_id": "ESP-09",
+                                                       "origem": "simulado"}).json()
+    pagina.goto(f"/painel/{ensaio['ensaio_id']}")
+    pagina.get_by_role("button", name="Iniciar simulação").click()
+    playwright.expect(pagina.locator("#novo-aviso")).to_contain_text("Não iniciado. Encerre antes o ensaio ativo")
+    assert pagina.url.endswith(ensaio["ensaio_id"])
+
+
+def test_aud_coleta_ativa_atualiza_textos_e_contagem_do_dialogo(pagina, servidor):
+    local = pagina.request.post("/painel/ensaios", max_redirects=0,
+                                form={"gateway": "ESP-01", "infiltrometros": "INF-07, INF-08",
+                                      "nome": "Campo"}).headers["location"]
+    pagina.goto(local)
+    um, dois = pagina.request.get("/api" + local.replace("/painel", "")).json()["participantes"]
+    pagina.request.post("/api/medicoes", data={
+        "infiltrometro_id": "INF-07", "ensaio_id": um["ensaio_id"], "sequencia": 1, "tempo_ms": 0,
+        "pressao_ar_kpa": 1, "pressao_coluna_agua_kpa": 1})
+    pagina.request.post(f"/api/ensaios/{dois['ensaio_id']}/encerrar")
+    playwright.expect(pagina.locator(".participante small").first).to_have_text("1 leitura", timeout=10_000)
+    playwright.expect(pagina.locator("#sem-leituras")).to_be_hidden()
+    pagina.click(".encerrar-campanha")
+    playwright.expect(pagina.locator("#confirmar-texto")).to_contain_text("1 ensaio ativo da ESP-01 será")
+
+
+def test_aud_voltar_do_navegador_nao_restaura_pagina_travada(navegador, servidor):
+    """O Chrome real guarda a página anterior (bfcache); o Playwright desliga isso por padrão."""
+    real = navegador.browser_type.launch(channel="chrome", ignore_default_args=["--disable-back-forward-cache"])
+    try:
+        page = real.new_page(base_url=servidor.url)
+        page.goto("/painel/simulado")
+        with page.expect_navigation(url="**/painel/campanhas/**"):
+            page.click("#iniciar")
+        page.go_back(wait_until="commit")
+        # recarregada: lista a coleta aberta e o botão de início não está preso em "Iniciando…"
+        playwright.expect(page.locator(".ativos")).to_have_count(1, timeout=10_000)
+        playwright.expect(page.locator("#iniciar")).to_have_text("Iniciar simulação")
+        page.locator(".ativos .encerrar-campanha").click()
+        with page.expect_navigation(url="**/painel/campanhas/**"):
+            page.click("#confirmar-sim")
+        page.go_back(wait_until="commit")
+        playwright.expect(page.locator(".ativos")).to_have_count(0, timeout=10_000)
+    finally:
+        real.close()
+
+
+def test_aud_botao_dos_ensaios_antigos_nao_encerra_a_coleta_nova(pagina, servidor):
+    antigo = str(servidor.dados.criar(COLUMNS, "Antigo", infiltrometro="INF-09", origem="simulado",
+                                      gateway="ESP-01", campanha=None))
+    pagina.goto("/painel/simulado")
+    nova = pagina.request.post("/painel/simular", max_redirects=0,
+                               form={"selecao": "cartoes", "gateway": "ESP-01", "infiltrometro": "INF-01",
+                                     "quantidade": "20", "envio": "tempo-real", "nome": "Nova"}).headers["location"]
+    with pagina.expect_navigation():
+        pagina.locator(".encerrar-antigos").click()
+    assert pagina.request.get("/api" + nova.replace("/painel", "")).json()["ativa"]
+    assert [e["encerrado"] for e in servidor.dados.historico() if e["id"] == antigo] == [True]
+
+
+def test_aud_coleta_encerrada_nao_herda_a_comunicacao_de_outra(pagina, servidor):
+    def iniciar(envio):
+        return pagina.request.post("/painel/simular", max_redirects=0, form={
+            "selecao": "cartoes", "gateway": "ESP-01", "infiltrometro": "INF-01", "quantidade": "20",
+            "envio": envio, "nome": "N"}).headers["location"]
+
+    encerrada = iniciar("agora")
+    iniciar("tempo-real")
+    pagina.goto(encerrada)
+    playwright.expect(pagina.locator("#visao-corpo tr td:nth-child(2)")).to_have_text("Encerrado")
+
+
+def test_aud_falha_parcial_ao_encerrar_antigos_diz_quantos_foram(pagina, servidor):
+    for aparelho in ("INF-09", "INF-10"):
+        servidor.dados.criar(COLUMNS, "Antigo", infiltrometro=aparelho, origem="simulado", gateway="ESP-01",
+                             campanha=None)
+    pagina.goto("/painel/simulado")
+    pedidos = []
+    pagina.route("**/encerrar", lambda rota: pedidos.append(1) or (
+        rota.continue_() if len(pedidos) == 1 else rota.abort()))
+    pagina.locator(".encerrar-antigos").click()
+    playwright.expect(pagina.locator("#aviso")).to_contain_text("Só 1 ensaio foi encerrado")
+
+
+# ---------------------------------------------------------------- Manutenção pós-auditoria
+def _abrir_simulacao(pagina, ids, envio="agora"):
+    campos = [("selecao", "cartoes"), ("gateway", "ESP-01"), ("quantidade", "5"), ("envio", envio),
+              ("nome", "Manutenção"), *(("infiltrometro", i) for i in ([ids] if isinstance(ids, str) else ids))]
+    return pagina.request.post("/painel/simular", max_redirects=0, data=urlencode(campos),
+                               headers={"Content-Type": "application/x-www-form-urlencoded"}).headers["location"]
+
+
+def test_man_coleta_encerrada_nao_e_consultada_sozinha(pagina, servidor):
+    local = _abrir_simulacao(pagina, "INF-01")
+    pedidos = []
+    pagina.on("request", lambda r: "/api/" in r.url and pedidos.append(r.url))
+    pagina.goto(local)
+    playwright.expect(pagina.locator("#visao-corpo tr")).to_have_count(1)
+    playwright.expect(pagina.locator("#visao-atualizar")).to_be_visible()
+    pagina.wait_for_timeout(1000)
+    pedidos.clear()
+    pagina.wait_for_timeout(4000)
+    assert pedidos == []
+    pagina.click("#visao-atualizar")
+    pagina.wait_for_timeout(800)
+    assert any("/medicoes" in u for u in pedidos) and any(u.endswith(local.rsplit("/", 1)[1]) for u in pedidos)
+    # No painel geral as listas continuam atualizando, sem pedir de novo as leituras da encerrada.
+    pagina.goto("/painel/simulado")
+    playwright.expect(pagina.locator("#visao-atualizar")).to_be_visible()
+    pedidos.clear()
+    pagina.wait_for_timeout(4000)
+    assert pedidos and not [u for u in pedidos if "/medicoes" in u]
+
+
+def test_man_ensaio_encerrado_nao_repete_a_consulta_de_leituras(pagina, servidor):
+    _abrir_simulacao(pagina, "INF-01")
+    pedidos = []
+    pagina.on("request", lambda r: "/medicoes" in r.url and pedidos.append(r.url))
+    pagina.goto("/painel/infiltrometros/INF-01")
+    playwright.expect(pagina.locator("#ensaio-atualizar")).to_be_visible()
+    pedidos.clear()
+    pagina.wait_for_timeout(4000)
+    assert pedidos == []
+    pagina.click("#ensaio-atualizar")
+    pagina.wait_for_timeout(800)
+    assert pedidos
+
+
+def test_man_selecionar_series_nao_altera_tabela_nem_csv(pagina, servidor):
+    local = _abrir_simulacao(pagina, ["INF-01", "INF-02", "INF-03"])
+    pagina.goto(local)
+    curvas = pagina.locator("#visao-ar path.linha")
+    playwright.expect(curvas).to_have_count(3)
+    csv_antes = pagina.request.get("/api" + local.replace("/painel", "") + "/csv?formato=bruto").body()
+    pagina.locator("#visao-series").get_by_label("INF-02").uncheck()
+    playwright.expect(curvas).to_have_count(2)
+    playwright.expect(pagina.locator("#visao-ar path.c1")).to_have_count(0)  # as cores não se deslocam
+    playwright.expect(pagina.locator("#visao-corpo tr")).to_have_count(3)
+    pagina.click("#visao-atualizar")
+    pagina.wait_for_timeout(600)
+    playwright.expect(curvas).to_have_count(2)
+    pagina.click("#series-nenhuma")
+    playwright.expect(pagina.locator("#visao-ar")).to_contain_text("Nenhuma série selecionada")
+    pagina.click("#series-todas")
+    playwright.expect(curvas).to_have_count(3)
+    pagina.locator("#visao-series").get_by_label("INF-03").uncheck()
+    pagina.reload()  # como no fim de uma coleta: a escolha continua
+    playwright.expect(curvas).to_have_count(2)
+    assert pagina.request.get("/api" + local.replace("/painel", "") + "/csv?formato=bruto").body() == csv_antes
+
+
+@pytest.mark.parametrize("servidor", ["ESP-01:20:0"], indirect=True)
+@pytest.mark.parametrize("tela", [(1280, 800), (390, 844)])
+def test_man_quantidade_e_inicio_sem_rolar(pagina, servidor, tela):
+    pagina.set_viewport_size({"width": tela[0], "height": tela[1]})
+    pagina.goto("/painel/simulado")
+    for alvo in ("#iniciar", "#contagem"):
+        playwright.expect(pagina.locator(alvo)).to_be_in_viewport(ratio=1)
+    pagina.uncheck(".escolha[data-id='INF-01'] input")
+    playwright.expect(pagina.locator("#contagem")).to_contain_text("19 selecionados de 20")
+    for _ in range(12):  # o foco do teclado não fica escondido atrás da barra
+        pagina.keyboard.press("Tab")
+    coberto = pagina.evaluate("""() => {
+      const foco = document.activeElement.getBoundingClientRect();
+      const barra = document.querySelector('.barra-acao').getBoundingClientRect();
+      return !document.activeElement.closest('.barra-acao') && foco.bottom > barra.top + 1 && foco.top < barra.bottom;
+    }""")
+    assert not coberto
+
+
+def test_man_esp_ocupada_e_avisada_antes_do_clique(pagina, servidor):
+    pagina.goto("/painel/simulado")
+    playwright.expect(pagina.locator("#ocupacao")).to_be_hidden()
+    _abrir_simulacao(pagina, "INF-01", envio="tempo-real")
+    pagina.click("#sel-atualizar")
+    playwright.expect(pagina.locator("#ocupacao")).to_contain_text("ESP-01 ocupada pela coleta “Manutenção”")
+    playwright.expect(pagina.locator("#iniciar")).to_be_disabled()
+
+
+def test_man_favicon_local(pagina, servidor):
+    falhas = []
+    pagina.on("response", lambda r: r.status >= 400 and falhas.append(r.url))
+    pagina.goto("/painel/simulado")
+    destino = pagina.locator("link[rel=icon]").get_attribute("href")
+    resposta = pagina.request.get(destino)
+    assert resposta.ok and resposta.headers["content-type"].startswith("image/svg+xml") and not falhas
+
+
+def test_man_aviso_de_queda_sai_quando_o_servidor_volta(pagina, servidor):
+    _abrir_simulacao(pagina, "INF-01")
+    pagina.goto("/painel/simulado")
+    playwright.expect(pagina.locator("#visao-atualizar")).to_be_visible()
+    pagina.route("**/api/**", lambda rota: rota.abort())
+    playwright.expect(pagina.locator("#visao-aviso")).to_contain_text("Sem atualização", timeout=10_000)
+    pagina.unroute("**/api/**")
+    playwright.expect(pagina.locator("#visao-aviso")).to_have_text("", timeout=10_000)
+
+
+def test_d06_coleta_continua_com_o_navegador_fechado(navegador, servidor):
+    from infiltro.modules.gateway.esp_emulator import EspEmulator
+    from infiltro.modules.gateway.mock_gateway import MockGateway
+    from infiltro.modules.gateway.transport import HttpTransport
+
+    def abrir_pagina():
+        contexto = navegador.new_context(base_url=servidor.url, accept_downloads=True)
+        page = contexto.new_page()
+        erros = []
+        page.on("pageerror", lambda erro: erros.append(str(erro)))
+        return contexto, page, erros
+
+    def contagens(page):
+        return page.locator("#visao-corpo tr td:last-child")
+
+    with HttpTransport(servidor.url) as transporte:
+        ensaios = MockGateway("ESP-01", ["INF-01", "INF-02"], transporte).open_sessions()
+        campanha = transporte.get("/api/gateways/ESP-01")["campanha_ativa"]["campanha_id"]
+        emissor = EspEmulator("ESP-01", ensaios, transporte, interval_s=0)
+        emissor.run(3)
+        contexto, page, erros = abrir_pagina()
+        page.goto(f"/painel/campanhas/{campanha}")
+        playwright.expect(contagens(page)).to_have_text(["3", "3"], timeout=10_000)
+        contexto.close()  # coleta segue sem nenhuma página aberta
+        assert emissor.run(8).gravadas == 10  # as três primeiras repetem como duplicadas
+    contexto, page, erros_depois = abrir_pagina()
+    page.goto(f"/painel/campanhas/{campanha}")
+    playwright.expect(contagens(page)).to_have_text(["8", "8"], timeout=10_000)
+    for ensaio in ensaios.values():
+        assert page.request.post(f"/api/ensaios/{ensaio}/encerrar").ok
+    page.reload()
+    playwright.expect(contagens(page)).to_have_text(["8", "8"], timeout=10_000)
+    for sufixo, linhas in (("csv", 16), ("csv?formato=bruto", 16)):
+        corpo = page.request.get(f"/api/campanhas/{campanha}/{sufixo}").text()
+        assert len(corpo.strip().splitlines()) == linhas + 1
+    for ensaio in ensaios.values():
+        assert len(page.request.get(f"/api/ensaios/{ensaio}/csv").text().strip().splitlines()) == 9
+    contexto.close()
+    assert not erros and not erros_depois

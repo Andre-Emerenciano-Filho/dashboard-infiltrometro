@@ -31,11 +31,20 @@ export function iniciarSelecao() {
   if (!area) return;
   const gateway = form.querySelector("#gateway");
   const iniciar = form.querySelector("#iniciar");
+  const ocupacao = form.querySelector("#ocupacao");
   const lista = area.querySelector(".cartoes-selecao");
   const aviso = area.querySelector("#selecao-aviso");
   let editada = false;
   let pedido = 0;
   let disponiveisAntes = new Set(caixas().filter((c) => !c.disabled).map((c) => c.value));
+  const caidos = new Map(); // avisos valem até o operador mexer na seleção
+  const novos = new Set();
+
+  function esquecerAvisos() {
+    caidos.clear();
+    novos.clear();
+    aviso.textContent = "";
+  }
 
   function caixas() {
     return [...area.querySelectorAll("input[name=infiltrometro]")];
@@ -44,7 +53,7 @@ export function iniciarSelecao() {
   function contar() {
     const todas = caixas();
     const n = todas.filter((c) => c.checked).length;
-    const contagem = area.querySelector("#contagem");
+    const contagem = form.querySelector("#contagem");
     if (!gateway.value) {
       contagem.textContent = "Escolha a ESP que vai repassar as leituras.";
       iniciar.disabled = true;
@@ -54,34 +63,56 @@ export function iniciarSelecao() {
     forte.textContent = n;
     contagem.replaceChildren(forte, ` selecionado${n === 1 ? "" : "s"} de ${todas.length}`);
     area.querySelector("#sem-disponiveis").hidden = !gateway.value || todas.some((c) => !c.disabled);
-    iniciar.disabled = n === 0;
+    iniciar.disabled = n === 0 || Boolean(ocupacao.dataset.coleta) || Boolean(form.dataset.enviando);
+  }
+
+  // Uma coleta por ESP: a ocupação é a da ESP escolhida.
+  function mostrarOcupacao(esp, campanha) {
+    ocupacao.dataset.coleta = campanha?.nome ?? "";
+    ocupacao.hidden = !campanha;
+    if (!campanha) return;
+    const link = document.createElement("a");
+    link.href = `/painel/campanhas/${campanha.campanha_id}`;
+    link.textContent = "Acompanhar";
+    ocupacao.replaceChildren(`⚠ ${esp} ocupada pela coleta “${campanha.nome}”. `, link,
+      " ou encerre antes de iniciar.");
   }
 
   // ``trocou``: outra ESP; a seleção anterior não vale para ela.
   function mostrar(itens, trocou) {
     const marcadosAntes = new Set(caixas().filter((c) => c.checked).map((c) => c.value));
-    if (trocou) editada = false;
-    const caidos = [];
-    const novos = [];
+    if (trocou) {
+      editada = false;
+      esquecerAvisos();
+    }
+    const focado = lista.contains(document.activeElement) ? document.activeElement.value : null;
     lista.replaceChildren(...itens.map((item) => {
       const li = cartao(item);
       const caixa = li.querySelector("input");
       const id = item.infiltrometro_id;
       if (!item.selecionavel) {
-        if (!trocou && marcadosAntes.has(id)) caidos.push(`${id} (${item.motivo.toLowerCase()})`);
-      } else if (!editada || trocou) {
-        caixa.checked = true;
+        if (!trocou && marcadosAntes.has(id)) caidos.set(id, item.motivo.toLowerCase());
+        novos.delete(id);
       } else {
-        caixa.checked = marcadosAntes.has(id);
-        if (!disponiveisAntes.has(id)) novos.push(id);
+        caidos.delete(id); // voltou a ser selecionável
+        if (!editada || trocou) {
+          caixa.checked = true;
+        } else {
+          caixa.checked = marcadosAntes.has(id);
+          if (!disponiveisAntes.has(id)) novos.add(id);
+        }
       }
       return li;
     }));
     disponiveisAntes = new Set(itens.filter((i) => i.selecionavel).map((i) => i.infiltrometro_id));
     const partes = [];
-    if (caidos.length) partes.push(`⚠ ${caidos.join(", ")} saiu da seleção. Revise antes de iniciar.`);
-    if (novos.length) partes.push(`${novos.join(", ")} ficou disponível; marque se quiser incluir.`);
+    if (caidos.size) {
+      const quais = [...caidos].map(([id, motivo]) => `${id} (${motivo})`).join(", ");
+      partes.push(`⚠ ${quais} saiu da seleção. Revise antes de iniciar.`);
+    }
+    if (novos.size) partes.push(`${[...novos].join(", ")} ficou disponível; marque se quiser incluir.`);
     aviso.textContent = partes.join(" ");
+    if (focado) caixas().find((c) => c.value === focado)?.focus();
     contar();
   }
 
@@ -89,8 +120,11 @@ export function iniciarSelecao() {
     const esp = gateway.value;
     if (!esp) return;
     const meu = ++pedido;
-    const dados = await pedir(`/api/gateways/${encodeURIComponent(esp)}/disponibilidade?origem=simulado`);
+    const rota = `/api/gateways/${encodeURIComponent(esp)}`;
+    const [dados, estado] = await Promise.all([pedir(`${rota}/disponibilidade?origem=simulado`),
+      pedir(rota).catch(() => null)]); // sem resposta, a ocupação mostrada não muda
     if (meu !== pedido || esp !== gateway.value) return; // resposta atrasada de outra ESP
+    if (estado) mostrarOcupacao(esp, estado.campanha_ativa);
     mostrar(dados.infiltrometros, trocou);
   }
 
@@ -100,18 +134,20 @@ export function iniciarSelecao() {
   area.addEventListener("change", (evento) => {
     if (evento.target.name === "infiltrometro") {
       editada = true;
+      esquecerAvisos();
       contar();
     }
   });
   area.querySelector("#sel-disponiveis").addEventListener("click", () => {
     for (const c of caixas()) c.checked = !c.disabled;
     editada = false;
-    aviso.textContent = "";
+    esquecerAvisos();
     contar();
   });
   area.querySelector("#sel-limpar").addEventListener("click", () => {
     for (const c of caixas()) c.checked = false;
     editada = true;
+    esquecerAvisos();
     contar();
   });
   area.querySelector("#sel-atualizar").addEventListener("click", () => consultar().catch(falhou));
@@ -123,6 +159,7 @@ export function iniciarSelecao() {
       gateway.value = area.dataset.gateway = link.dataset.esp;
       area.querySelector(".acoes-selecao").hidden = false;
       lista.replaceChildren();
+      mostrarOcupacao(link.dataset.esp, null);
       aviso.textContent = "Consultando a " + link.dataset.esp + "…";
       contar();
       history.replaceState(null, "", `?esp=${encodeURIComponent(link.dataset.esp)}#novo`);

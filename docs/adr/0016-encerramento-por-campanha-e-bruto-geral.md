@@ -27,3 +27,7 @@ Alternativa 3. A tela da coleta (`/painel/campanhas/<id>`) confirma em diálogo,
 ## Testes
 
 `tests/export/test_general_raw.py`, `tests/dashboard/test_campaign_flow.py` e os testes `c05`/`c06` de navegador.
+
+## Adendo (16/12/2026) — descontinuação e exclusividade
+
+Decisão do responsável: a rota por gateway fica **descontinuada**, com o mesmo corpo, cabeçalhos `Deprecation`/`Link` e aviso no log; sem data de remoção. Todo início pelo formulário de simulação (também o antigo) passa a recusar (`409`) uma ESP com coleta ativa. Abrir os ensaios e registrar a thread da simulação passaram a ser um passo só sob o lock do ciclo de vida, que o encerramento por campanha também respeita. Testes: `tests/dashboard/test_maintenance.py`.

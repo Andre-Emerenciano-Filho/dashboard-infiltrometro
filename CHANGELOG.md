@@ -1,5 +1,49 @@
 # Changelog
 
+## Não lançado — Auditoria final (16/12/2026)
+
+- README revisto; índice em `docs/README.md`; registro metodológico movido para `docs/validation/`; planilha movida para `docs/`.
+- Iniciadores do Windows passam a sair com fim de linha CRLF (`.gitattributes`).
+
+## Não lançado — Plano D: do JSON ao CSV (16/12/2026)
+
+### Adicionado
+- Modo ESP no simulador (`--emular-esp`, `--descobrir`, `--falhas`, `--taxa`, `--tentativas`, `--registro`), matriz `tools/plano_d_matrix.py` e [guia de integração da ESP32](docs/GUIA_INTEGRACAO_ESP32.md).
+
+### Corrigido
+- Consolidado da campanha não sai mais incompleto em silêncio quando um ensaio some ou fica com metadados ilegíveis (`409`).
+- JSON com aninhamento excessivo responde `400`, não `500`; mensagem própria para corpo que não é JSON.
+- Transporte HTTP do emissor trata resposta ilegível e outras falhas de rede como “sem confirmação”.
+
+## Não lançado — Manutenção pós-auditoria (16/12/2026)
+
+### Adicionado
+- Barra de ações com a quantidade selecionada e o início; escolha das séries nos gráficos; ícone local; aviso de ESP ocupada antes do clique; **Atualizar** em coleta e ensaio encerrados.
+
+### Alterado
+- Todo `POST /painel/simular` recusa (`409`) uma ESP com coleta ativa.
+- Coletas e ensaios encerrados não são mais consultados periodicamente.
+
+### Corrigido
+- Encerrar no instante do início não deixa a simulação enviando; threads terminadas são descartadas; a ocupação é a da ESP escolhida.
+
+### Descontinuado
+- `POST /api/gateways/<id>/encerrar` (mesmo corpo, com cabeçalhos `Deprecation`/`Link`).
+
+## Não lançado — Auditoria pós-Plano C (16/12/2026)
+
+### Corrigido
+- Dois inícios simultâneos na mesma ESP não caem mais na mesma coleta: o segundo recebe `409`.
+- O botão **Encerrar os ensaios antigos** não encerra mais uma coleta aberta depois que a página foi carregada.
+- **Voltar** no navegador recarrega a página, em vez de restaurar o botão preso em “Iniciando…”.
+- Última leitura e falha da tela da coleta vêm do ensaio de cada participante, e não de outra coleta do mesmo infiltrômetro; o resumo ficou mais rápido (241 ms → 13 ms com 200 ensaios).
+- Linha sem tempo legível não derruba a visão da coleta; o CSV simplificado de um arquivo alterado responde `409` em vez de `500`.
+- A atualização da lista da ESP mantém o foco e os avisos e não reabilita o botão durante o envio.
+- Erro do **Iniciar simulação** num ensaio vazio aparece na própria página; contagens e textos da coleta ativa se atualizam; a legenda deixou de sobrepor a tabela.
+
+### Removido
+- Método `ExperimentManager.ensure_can_start` e regras CSS `.plot`/`.eixo`, sem uso.
+
 ## Não lançado — Plano C (15/12/2026)
 
 ### Adicionado

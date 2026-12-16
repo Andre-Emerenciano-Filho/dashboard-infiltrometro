@@ -36,16 +36,18 @@ def campaign_summary(campaign: Campaign, history: list[dict[str, Any]], devices:
                      key=lambda e: (natural_key(e["infiltrometro_id"] or ""), e["criado_em"] or "", e["id"]))
     participantes = []
     for ensaio in ensaios:
-        status = devices.device(ensaio["infiltrometro_id"], now).status if ensaio["infiltrometro_id"] else {}
-        ultima = status.get("ultima_leitura") if ensaio["quantidade"] else None
+        status = devices.session_status(ensaio, now) if ensaio["infiltrometro_id"] else {}
+        ultima = status.get("ultima_leitura")
         participantes.append({
             "infiltrometro_id": ensaio["infiltrometro_id"], "ensaio_id": ensaio["id"], "nome": ensaio["nome"],
             "criado_em": ensaio["criado_em"], "encerrado": ensaio["encerrado"], "medicoes": ensaio["quantidade"],
             "ultima_leitura": ultima, "estado": participant_state(ensaio, status),
             **({"defeito": ensaio["defeito"]} if ensaio.get("defeito") else {})})
+    ausentes = sorted(set(campaign.sessions) - {e["id"] for e in ensaios})
     leituras = [p["ultima_leitura"] for p in participantes if p["ultima_leitura"]]
     return {**campaign.to_json(), "ativa": campaign.active, "agora": now.isoformat(timespec="seconds"),
             "participantes": participantes,
+            **({"ensaios_ausentes": ausentes} if ausentes else {}),
             "totais": {"participantes": len(participantes),
                        "comunicando": sum(p["estado"] == RECEIVING for p in participantes),
                        "medicoes": sum(p["medicoes"] for p in participantes),
