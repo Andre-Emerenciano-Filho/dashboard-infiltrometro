@@ -129,7 +129,7 @@ Evidência (parcial): `docs/validation/B07_RELATORIO_CONTRATO.md`. O primeiro it
 - [ ] Atualizar README, contrato, UML e ADRs afetados. Documentar os dois ambientes, limitações, instruções de recuperação e resultados simulados. Registrar pendências de licença, autoria e atribuição BEST.
 - [ ] Registrar commit de referência, comandos, dados de teste, falhas, correções e riscos restantes. Propor versão para integração sem publicar automaticamente.
 
-Evidência (parcial): `docs/validation/B08_RELATORIO_FINAL.md`. Falta o commit de referência.
+Evidência (parcial): `docs/validation/B08_RELATORIO_FINAL.md`. Commit de referência: `7f183cf`. Depende da B06.
 
 **Aceite** — O professor consegue reproduzir a demonstração a partir do README. A equipe identifica qual versão usar e quais pontos dependem de teste físico. F01 continua separada do Plano B.
 
