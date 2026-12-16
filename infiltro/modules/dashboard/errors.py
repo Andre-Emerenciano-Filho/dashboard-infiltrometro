@@ -18,6 +18,16 @@ def register_error_handlers(app: Flask) -> None:
     def inexistente(erro):
         return {"erro": "Ensaio ou rota inexistente.", "codigo": "inexistente"}, 404
 
+    @app.errorhandler(403)
+    def origem_recusada(erro):
+        return {"erro": "Pedido de outra origem recusado.", "codigo": "origem_recusada"}, 403
+
+    @app.errorhandler(413)
+    def corpo_grande(erro):
+        logger.warning("Recusado (413) em %s %s: corpo de %s bytes", request.method, request.path,
+                       request.content_length)
+        return {"erro": "Corpo da requisição grande demais.", "codigo": "corpo_muito_grande"}, 413
+
     @app.errorhandler(ValidationError)
     def invalido(erro):
         logger.warning("Payload recusado em %s %s: %s %s", request.method, request.path, erro, erro.context)

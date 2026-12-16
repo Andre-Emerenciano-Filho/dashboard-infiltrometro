@@ -60,3 +60,12 @@ def test_duplicidade_herdada_e_sinalizada(cliente, dados):
     pagina = cliente.get("/painel").text
     assert "Ensaios ativos em duplicidade" in pagina
     assert "Sem campanha (histórico)" in pagina
+
+
+def test_ensaio_com_arquivo_defeituoso_continua_consultavel(cliente, dados):
+    aberto = abrir(cliente, "INF-01")
+    enviar(cliente, "INF-01", aberto["ensaio_id"])
+    caminho = dados.path(aberto["ensaio_id"])
+    caminho.write_bytes(caminho.read_bytes().replace(b";101.0;", b";abc;"))
+    resposta = cliente.get(f"/api/ensaios/{aberto['ensaio_id']}/medicoes")
+    assert resposta.status_code == 200 and resposta.json["medicoes"][0]["pressao_ar_kpa"] == "abc"

@@ -26,14 +26,23 @@ receiver = GatewayReceiver()
 
 
 def medicao_json(linha):
-    """Converte uma linha do CSV em JSON tipado (vazio vira ``None``)."""
+    """Converte uma linha do CSV em JSON tipado (vazio vira ``None``).
+
+    Num arquivo defeituoso (ADR-0008), o valor ilegível sai como o texto gravado,
+    para diagnóstico, em vez de derrubar a consulta.
+    """
     convertida = {}
     for campo, valor in linha.items():
         if campo in ("sequencia", "tempo_ms"):
-            convertida[campo] = int(valor) if valor not in ("", None) else None
+            tipo = int
         elif campo in ("pressao_ar_kpa", "pressao_coluna_agua_kpa", "nivel_mm"):
-            convertida[campo] = float(valor) if valor not in ("", None) else None
+            tipo = float
         else:
+            convertida[campo] = valor
+            continue
+        try:
+            convertida[campo] = tipo(valor) if valor not in ("", None) else None
+        except ValueError:
             convertida[campo] = valor
     return convertida
 

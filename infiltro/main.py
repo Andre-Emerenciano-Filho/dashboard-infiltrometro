@@ -10,6 +10,7 @@ from infiltro.config import Settings
 from infiltro.modules.dashboard import api, pages
 from infiltro.modules.dashboard.errors import register_error_handlers
 from infiltro.modules.dashboard.runtime import EXTENSAO, Runtime
+from infiltro.modules.dashboard.security import register_security
 
 
 def create_app(storage_provider: Callable[[], Any], settings: Settings | None = None,
@@ -27,4 +28,5 @@ def create_app(storage_provider: Callable[[], Any], settings: Settings | None = 
     app.register_blueprint(pages.bp)
     app.register_blueprint(api.bp)
     register_error_handlers(app)
+    register_security(app)
     return app
