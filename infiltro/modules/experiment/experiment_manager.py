@@ -47,6 +47,10 @@ class ExperimentManager:
             logger.warning("Gateway %s com %d campanhas ativas; usando a mais recente", gateway_id, len(ativas))
         return max(ativas, key=lambda c: c.created_at, default=None)
 
+    def campaigns(self) -> list[Campaign]:
+        """Todas as campanhas, da mais recente para a mais antiga."""
+        return sorted(self._campaigns.list(), key=lambda c: c.created_at, reverse=True)
+
     def active_sessions(self, device_id: str) -> list[Session]:
         return [s for s in self._sessions.sessions() if s.device_id == device_id and not s.closed]
 

@@ -14,6 +14,7 @@ from infiltro.modules.devices.device_manager import DeviceManager
 from infiltro.modules.experiment.campaign_store import JsonCampaignStore
 from infiltro.modules.experiment.experiment_manager import ExperimentManager
 from infiltro.modules.experiment.session_store import CsvSessionStore
+from infiltro.modules.export.csv_exporter import CsvExporter
 from infiltro.modules.gateway.simulation_runner import SimulationRunner
 
 # Um ExperimentManager (e um lock de ciclo de vida) por objeto de armazenamento.
@@ -53,6 +54,10 @@ class Runtime:
                 gerente = ExperimentManager(CsvSessionStore(storage), JsonCampaignStore(storage.pasta))
                 _experimentos[storage] = gerente
             return gerente
+
+    @property
+    def exporter(self) -> CsvExporter:
+        return CsvExporter(self.storage)
 
     @property
     def devices(self) -> DeviceManager:

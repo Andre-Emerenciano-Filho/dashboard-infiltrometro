@@ -6,13 +6,18 @@ traduzem HTTP. Contrato documentado em docs/data_contract.md.
 
 import logging
 
-from flask import Blueprint, abort, request
+from io import BytesIO
+
+from flask import Blueprint, abort, request, send_file
 
 from infiltro.modules.dashboard.pages import unidade_ou_404
 from infiltro.modules.dashboard.runtime import runtime
+from infiltro.core.exceptions import ValidationError
+from infiltro.modules.devices.device import natural_key
 from infiltro.modules.devices.device_manager import UnknownGatewayError
 from infiltro.modules.distribution.data_router import DataRouter
 from infiltro.modules.distribution.gateway_receiver import GatewayReceiver
+from infiltro.modules.export.csv_exporter import ExportFile
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +87,59 @@ def medicoes(identificador):
     ensaio = runtime().storage.consultar(identificador)
     return {**{k: v for k, v in ensaio.items() if k != "linhas"},
             "medicoes": [medicao_json(linha) for linha in ensaio["linhas"]]}
+
+
+def _download(arquivo):
+    return send_file(BytesIO(arquivo.content), mimetype="text/csv", as_attachment=True,
+                     download_name=arquivo.filename, max_age=0)
+
+
+@bp.get("/ensaios/<uuid:identificador>/csv")
+def exportar_ensaio(identificador):
+    """``formato=simplificado`` (padrão: três grandezas) ou ``bruto`` (arquivo interno)."""
+    formato = request.args.get("formato", "simplificado")
+    if formato == "bruto":
+        return _download(ExportFile(f"{identificador}.csv", runtime().storage.exportar(identificador)))
+    if formato != "simplificado":
+        raise ValidationError("formato deve ser simplificado ou bruto.")
+    return _download(runtime().exporter.individual(identificador))
+
+
+def _campanha_ou_404(identificador):
+    campanha = runtime().experiments.campaign(str(identificador))
+    if campanha is None:
+        abort(404)
+    return campanha
+
+
+@bp.get("/campanhas")
+def listar_campanhas():
+    rt = runtime()
+    ensaios = rt.storage.historico()
+    itens = []
+    for campanha in rt.experiments.campaigns():
+        proprios = [e for e in ensaios if e["campanha_id"] == campanha.campaign_id]
+        itens.append({**campanha.to_json(),
+                      "infiltrometros": sorted({e["infiltrometro_id"] for e in proprios}, key=natural_key),
+                      "ensaios": len(proprios), "medicoes": sum(e["quantidade"] for e in proprios)})
+    return {"campanhas": itens}
+
+
+@bp.get("/campanhas/<uuid:identificador>/csv")
+def exportar_campanha(identificador):
+    return _download(runtime().exporter.general(_campanha_ou_404(identificador)))
+
+
+@bp.get("/campanhas/<uuid:identificador>/medicoes")
+def medicoes_campanha(identificador):
+    """Séries de cada ensaio da campanha, sem agregação nem transformação (dashboard geral)."""
+    campanha = _campanha_ou_404(identificador)
+    campos = ("sequencia", "tempo_ms", "pressao_ar_kpa", "pressao_coluna_agua_kpa", "recebido_em")
+    ensaios = [{"ensaio_id": ensaio["id"], "infiltrometro_id": ensaio["infiltrometro_id"],
+                "nome": ensaio["nome"], "encerrado": ensaio["encerrado"],
+                "medicoes": [medicao_json({c: linha[c] for c in campos}) for linha in linhas]}
+               for ensaio, linhas in runtime().exporter.sessions_with_rows(campanha)]
+    return {**campanha.to_json(), "ensaios": ensaios}
 
 
 @bp.post("/ensaios")

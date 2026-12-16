@@ -217,7 +217,7 @@ class CsvRepository:
         return {"id": path.stem, "nome": meta.get("nome") or "Ensaio",
                 "infiltrometro_id": meta.get("infiltrometro_id"), "origem": meta.get("origem"),
                 "gateway_id": meta.get("gateway_id"), "campanha_id": meta.get("campanha_id"),
-                "encerrado": path.with_suffix(".encerrado").exists()}
+                "encerrado": path.with_suffix(".encerrado").exists(), "criado_em": meta.get("criado_em")}
 
     def snapshot(self, session_id: Any) -> bytes:
         """Bytes das linhas completas do ensaio num instante (nunca uma linha pela metade)."""
