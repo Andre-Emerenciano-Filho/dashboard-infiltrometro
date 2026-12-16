@@ -4,7 +4,9 @@ from typing import Any
 
 
 class InfiltroError(Exception):
-    """Base das exceções do projeto."""
+    """Base das exceções do projeto. ``context`` identifica a medição ou o pedido no log."""
+
+    context: dict[str, Any] = {}
 
 
 class ValidationError(InfiltroError):

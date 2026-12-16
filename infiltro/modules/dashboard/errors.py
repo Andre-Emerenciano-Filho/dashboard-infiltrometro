@@ -25,12 +25,13 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(ConflictError)
     def conflito(erro):
-        logger.warning("Recusado (409) em %s %s: %s", request.method, request.path, erro)
+        logger.warning("Recusado (409) em %s %s: %s %s", request.method, request.path, erro, erro.context)
         return {"erro": str(erro), "codigo": erro.code}, 409
 
     @app.errorhandler(StorageError)
     def armazenamento_indisponivel(erro):
-        logger.error("Falha de armazenamento em %s %s: %s", request.method, request.path, erro, exc_info=erro)
+        logger.error("Falha de armazenamento em %s %s: %s %s", request.method, request.path, erro, erro.context,
+                     exc_info=erro)
         return {"erro": "Falha temporária de armazenamento; nada foi confirmado. Tente novamente.",
                 "codigo": erro.code}, 503
 

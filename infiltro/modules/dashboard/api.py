@@ -4,12 +4,17 @@ A validação estrutural dos payloads fica no ``GatewayReceiver`` (A04); as rota
 traduzem HTTP. Contrato documentado em docs/data_contract.md.
 """
 
+import logging
+
 from flask import Blueprint, abort, request
 
 from infiltro.modules.dashboard.pages import unidade_ou_404
 from infiltro.modules.dashboard.runtime import runtime
 from infiltro.modules.devices.device_manager import UnknownGatewayError
+from infiltro.modules.distribution.data_router import DataRouter
 from infiltro.modules.distribution.gateway_receiver import GatewayReceiver
+
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 receiver = GatewayReceiver()
@@ -92,13 +97,14 @@ def iniciar():
 @bp.post("/medicoes")
 def medir():
     if not request.is_json:
-        return {"erro": "Use Content-Type: application/json."}, 415
+        logger.warning("Recusado (415) em POST /api/medicoes: Content-Type %r", request.content_type)
+        return {"erro": "Use Content-Type: application/json.", "codigo": "tipo_de_conteudo"}, 415
     medicao = receiver.receive(request.get_json(silent=True))
-    resultado = runtime().storage.receber(medicao.ensaio_id, medicao.infiltrometro_id, medicao.to_reading(),
-                                          medicao.gateway_id)
+    resultado = DataRouter(runtime().storage).route(medicao)
     corpo = {"infiltrometro_id": medicao.infiltrometro_id, "ensaio_id": str(medicao.ensaio_id),
-             "sequencia": medicao.sequencia, **resultado}
-    return corpo, 201 if resultado["resultado"] == "gravada" else 200
+             "sequencia": medicao.sequencia, "resultado": resultado.status, "recebido_em": resultado.received_at,
+             "sequencias_ausentes": resultado.missing_sequences}
+    return corpo, 201 if resultado.status == "gravada" else 200
 
 
 @bp.post("/ensaios/<uuid:identificador>/encerrar")
