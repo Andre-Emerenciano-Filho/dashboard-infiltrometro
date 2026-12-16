@@ -37,6 +37,17 @@ Módulos existentes: `core`, `modules/{gateway, devices, experiment, distributio
 | Log local rotativo (ADR-0010) | `configure_logging(folder=...)`, ligado pelo lançador |
 | Integração com o gateway | [proposta](integration_contract.md) |
 
+## 0.2. Acréscimos do Plano C
+
+| Ponto | Onde |
+|---|---|
+| Disponibilidade por ESP (ADR-0015) | `devices/availability.py` (`PresenceSource`, `NoDiscovery`, `AvailabilityService`); `gateway/mock_inventory.py`; `Settings.simulated_inventory`; `Runtime.availability()` |
+| Seleção e início | `_cartoes.jinja`, `web/assets/js/selection.js`, `start-form.js`; `pages.gerar_simulacao` revalida e abre as sessões antes de iniciar o `MockGateway` (`run(sessions=...)`) |
+| Tela da coleta e encerramento (ADR-0016) | `dashboard/campaign_view.py`, `campanha.jinja`, `_encerrar.jinja`, `js/campaign.js`, `js/controls.js`; `SimulationRunner.cancel()` |
+| CSV bruto geral (ADR-0016) | `CSVExporter.general_raw` |
+| Detalhe e tabela limitada | `infiltrometro.jinja` (últimas 50 linhas no HTML), `TabelaDeMedicoes` em `js/device-view.js` |
+| Visão geral reutilizada | macro `_visao.jinja`, no painel e fixa na tela da coleta |
+
 ## 1. Objetivo, escopo e premissas
 
 ### 1.1 Objetivo

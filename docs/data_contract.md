@@ -124,13 +124,16 @@ Uma linha só está gravada quando termina em CRLF. Se o arquivo terminar numa l
 | Arquivo | Rota | Colunas | Ordem |
 |---|---|---|---|
 | `<infiltrometro>_<ensaio>_simplificado.csv` | `GET /api/ensaios/<id>/csv` | `tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa` | `tempo_ms`, `sequencia` |
-| `campanha_<id>_geral.csv` | `GET /api/campanhas/<id>/csv` | `infiltrometro_id` e as três acima | infiltrômetro (ordem natural), ensaio (data de criação), `tempo_ms`, `sequencia` |
-| bruto | `GET /api/ensaios/<id>/csv?formato=bruto` | as gravadas | chegada |
+| `campanha_<id>_geral.csv` | `GET /api/campanhas/<id>/csv` (ou `?formato=simplificado`) | `infiltrometro_id` e as três acima | infiltrômetro (ordem natural), ensaio (data de criação), `tempo_ms`, `sequencia` |
+| bruto individual (`<id>.csv`) | `GET /api/ensaios/<id>/csv?formato=bruto` | as gravadas | chegada |
+| `<prefixo>_campanha_<id>_geral_bruto.csv` (C06) | `GET /api/campanhas/<id>/csv?formato=bruto` | `recebido_em;infiltrometro_id;ensaio_id;sequencia;tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa;nivel_mm;campanha_id;gateway_id;origem` | infiltrômetro (ordem natural), ensaio (data de criação); dentro do ensaio, chegada |
 
 - Os valores saem com o mesmo texto do arquivo gravado, sem conversão.
 - Todos usam UTF-8 com BOM, `;`, ponto decimal e CRLF.
 - Cada arquivo é um *snapshot* do instante do pedido; no geral, todos os ensaios são fotografados juntos.
 - Ensaios no formato anterior ao v0 só têm o download bruto.
+- **Bruto geral (C06).** Cada linha é uma linha persistida de um bruto individual, com o mesmo texto em cada coluna gravada (inclusive `nivel_mm` vazio ou preenchido em dados antigos); `campanha_id`, `gateway_id` e `origem` vêm dos metadados do ensaio. A projeção das linhas de um `ensaio_id` nas colunas do bruto individual é igual ao arquivo individual do mesmo instante. Nenhuma linha é criada, removida ou reordenada dentro do ensaio. O prefixo do nome é `simulado` ou `real` (origem `equipamento`), porque a origem não aparece no CSV simplificado.
+- `formato` aceita `simplificado` (padrão) e `bruto`; outro valor recebe `400`. Até o Plano B, o CSV geral ignorava o parâmetro e devolvia o simplificado.
 
 ## 7. Filtro por origem (B02)
 
@@ -145,4 +148,31 @@ Uma linha só está gravada quando termina em CRLF. Se o arquivo terminar numa l
 ## 9. Ensaios que requerem intervenção (B04)
 
 Um ensaio com metadados ilegíveis ou linha defeituosa volta com `defeito` (texto) em `GET /api/ensaios/<id>/medicoes` e na visão da campanha; valores ilegíveis saem como o texto gravado. Novas leituras recebem `409 ensaio_requer_intervencao`. O CSV geral da campanha recusa (`409`) enquanto houver linha defeituosa; com metadados ilegíveis o ensaio perde o vínculo com a campanha e fica fora dele.
+
+## 10. Disponibilidade por ESP (C03)
+
+`GET /api/gateways/<gateway_id>/disponibilidade?origem=simulado|equipamento` (padrão `equipamento`):
+
+```json
+{"gateway_id": "ESP-01", "origem": "simulado", "descoberta": true, "disponiveis": 5, "total": 6,
+ "infiltrometros": [{"infiltrometro_id": "INF-01", "presenca": "online", "ocupado": false,
+   "selecionavel": true, "motivo": null, "confirmado_em": "2026-12-15T10:00:00-03:00"}, "…"]}
+```
+
+- `presenca`: `online` ou `offline`, tal como a fonte informa; `confirmado_em` é o instante da última confirmação (nulo quando offline).
+- `ocupado`: o infiltrômetro tem ensaio ativo em qualquer ESP. `selecionavel` = online e não ocupado; `motivo` explica o bloqueio.
+- **Simulado:** a presença vem do inventário simulado (`Settings.simulated_inventory`, padrão `ESP-01` com cinco online e um offline; IDs seguem entre ESPs).
+- **Real:** a ESP ainda não informa presença (pendência B07). A resposta tem `descoberta: false` e lista vazia, e o painel mostra “Aguardando equipamento” com a configuração manual recolhida. Nada é inventado.
+- Gateway desconhecido para a origem: `404`. `origem` inválida: `400`.
+- O início por cartões (`POST /painel/simular` com `selecao=cartoes` e um `infiltrometro` por marcado) recusa com `409` se a ESP já tiver coleta ativa, e aplica a mesma regra no servidor: se algum ID deixou de ser selecionável, responde `409` com “Revise a seleção.” e o motivo por ID, sem abrir nenhum ensaio.
+
+## 11. Resumo e encerramento da campanha (C05)
+
+`GET /api/campanhas/<campanha_id>` devolve os metadados da campanha (`campanha_id`, `nome`, `gateway_id`, `origem`, `criada_em`, `criada_por`, `encerrada_em`) e:
+
+- `ativa`, `agora` (relógio do servidor, base do cronômetro);
+- `participantes`: `infiltrometro_id`, `ensaio_id`, `nome`, `criado_em`, `encerrado`, `medicoes`, `ultima_leitura`, `estado` (“Aguardando primeira leitura”, “Recebendo”, “Sem comunicação”, “Falha de leitura” ou “Encerrado”) e, se houver, `defeito`;
+- `totais`: `participantes`, `comunicando`, `medicoes`, `ultima_leitura`, `com_falha` (lista de IDs).
+
+`POST /api/campanhas/<campanha_id>/encerrar` encerra só os ensaios ativos **daquela campanha** e interrompe a simulação em segundo plano dela, se houver. Resposta `200`: `{"campanha_id", "encerrados": [ensaio_id…], "ja_encerrada": bool, "estado": "encerrada"}`. Repetir o pedido, inclusive de uma página antiga, não alcança outra campanha do mesmo gateway. `POST /api/gateways/<id>/encerrar` continua disponível para clientes antigos.
 

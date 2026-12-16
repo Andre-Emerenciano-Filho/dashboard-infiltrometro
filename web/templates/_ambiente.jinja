@@ -1,4 +1,4 @@
-{# Cabeçalho comum: marca, ambiente atual (ícone e rótulo), troca de ambiente e navegação. #}
+{# Cabeçalho comum e fixo: marca, ambiente atual (ícone e rótulo), troca de ambiente, seções e tema. #}
 {% macro icone(chave) -%}
 <svg class="icone-ambiente" viewBox="0 0 24 24" aria-hidden="true">
   {%- if chave == 'simulado' %}<path d="M9 3h6M10 3v6L4.500 18.500A1.500 1.500 0 0 0 5.800 21h12.400a1.500 1.500 0 0 0 1.300-2.500L14 9V3M7.500 14h9"/>
@@ -10,13 +10,12 @@
 {% macro cabecalho(ambiente, ambientes, ancoras) %}
 <a class="skip" href="#principal">Pular para o conteúdo</a>
 <header><div class="bar">
-  <a class="marca" href="{{ url_for('pages.painel', ambiente=ambiente.key if ambiente.origin else 'real') }}"><span class="icone" aria-hidden="true">≋</span> Infiltrômetro</a>
+  <a class="marca" href="{{ url_for('pages.painel', ambiente=ambiente.key if ambiente.origin else 'real') }}"><span class="icone" aria-hidden="true">≋</span> proj_infiltro</a>
   <p class="ambiente-atual">{{ icone(ambiente.key) }} <strong>{{ ambiente.label }}</strong></p>
   <nav class="ambientes" aria-label="Ambiente dos dados">
     {% for a in ambientes %}<a href="{{ url_for('pages.painel', ambiente=a.key) }}"{% if a.key == ambiente.key %} aria-current="page"{% endif %}>{{ icone(a.key) }} {{ a.title }}</a>{% endfor %}
   </nav>
-  <nav aria-label="Seções">{% for texto, destino in ancoras %}<a href="{{ destino }}">{{ texto }}</a>{% endfor %}
-    <button type="button" class="tema" aria-pressed="false"><span aria-hidden="true">◐</span> Modo escuro</button>
-  </nav>
+  <nav class="secoes" aria-label="Seções">{% for texto, destino in ancoras %}<a href="{{ destino }}">{{ texto }}</a>{% endfor %}</nav>
+  <button type="button" class="tema" aria-pressed="false" aria-label="Modo escuro"><svg class="icone-tema" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z"/></svg><span class="texto-tema" aria-hidden="true"> Modo escuro</span></button>
 </div></header>
 {% endmacro %}

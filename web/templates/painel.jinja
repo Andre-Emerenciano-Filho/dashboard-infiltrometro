@@ -1,5 +1,5 @@
 {% from "_origem.jinja" import selo_origem %}
-{% from "_selecao.jinja" import seletor %}
+{% from "_selecao.jinja" import seletor %}{% from "_cartoes.jinja" import cartoes %}{% from "_visao.jinja" import visao_geral %}
 {% from "_ambiente.jinja" import cabecalho %}{% from "_defeito.jinja" import aviso_defeito, lista_defeitos %}{% from "_historico.jinja" import tabela_historico %}<!doctype html>
 <html lang="pt-BR" data-ambiente="{{ ambiente.key }}">
 <head>
@@ -12,7 +12,7 @@
 </head>
 <body>
   {% set base = url_for('pages.painel', ambiente=ambiente.key if ambiente.origin else 'real') %}
-  {{ cabecalho(ambiente, ambientes, [('Infiltrômetros', base ~ '#infiltrometros'), ('Controle', '#controle')] + ([('Medições', '#registros')] if ensaio else []) + [('Histórico', base ~ '#historico')]) }}
+  {{ cabecalho(ambiente, ambientes, ([('Medições', '#registros')] if ensaio else [('Novo ensaio', '#novo'), ('Coletas', '#controle'), ('Infiltrômetros', '#infiltrometros')]) + [('Histórico', base ~ '#historico')]) }}
   {% set linhas = ensaio.linhas if ensaio else [] %}
   {% set ultima = linhas[-1] if linhas else none %}
   <main id="principal" data-origem="{{ ambiente.origin or '' }}">
@@ -22,11 +22,14 @@
       {% for endereco in config.ENDERECOS_REDE %}<p><a href="{{ endereco }}">{{ endereco }}</a></p>{% endfor %}
     </details>
     {% endif %}
-    <div class="hero">
+    <div class="hero{% if not ensaio %} compacto{% endif %}">
       <div><p class="estado"><i></i><span{% if not ensaio %} id="estado-coleta"{% endif %}>{{ ('Ensaio encerrado' if ensaio.encerrado else 'Ensaio ativo') if ensaio else estado_coleta }}</span></p>
       <h1>{{ ambiente.title }}</h1>
       <p class="sub">{{ ensaio.nome if ensaio else 'Monitoramento das pressões dos infiltrômetros' }}</p>
-      {% if ensaio and ensaio.infiltrometro_id %}<p class="sub">Infiltrômetro <a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=ensaio.infiltrometro_id, ensaio=ensaio.id) }}"><strong>{{ ensaio.infiltrometro_id }}</strong></a>{% if ensaio.gateway_id %} via <strong>{{ ensaio.gateway_id }}</strong>{% endif %}{{ selo_origem(ensaio.origem, 'Dados simulados') }}</p>{% elif ensaio %}<p class="sub">{{ selo_origem(ensaio.origem, 'Dados simulados') }}</p>{% endif %}</div>
+      {% if ensaio and ensaio.infiltrometro_id %}<p class="sub">Infiltrômetro <a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=ensaio.infiltrometro_id, ensaio=ensaio.id) }}"><strong>{{ ensaio.infiltrometro_id }}</strong></a>{% if ensaio.gateway_id %} via <strong>{{ ensaio.gateway_id }}</strong>{% endif %}{{ selo_origem(ensaio.origem, 'Dados simulados') }}</p>{% elif ensaio %}<p class="sub">{{ selo_origem(ensaio.origem, 'Dados simulados') }}</p>{% endif %}      {% if ensaio %}{% if linhas %}<p class="acao-topo"><a class="principal" href="{{ url_for('pages.baixar_csv', identificador=ensaio.id) }}">Baixar CSV bruto</a></p>{% endif %}
+      {% elif ativas %}<p class="acao-topo"><a class="principal" href="{{ url_for('pages.painel_campanha', identificador=ativas[0].campaign_id) }}">{{ 'Acompanhar simulação' if ambiente.key == 'simulado' else 'Acompanhar coleta' }}</a></p>
+      {% else %}<p class="acao-topo"><a class="principal" href="#novo">Novo ensaio</a></p>{% endif %}
+      {% if ensaio and ensaio.campanha_id %}<p class="sub"><a href="{{ url_for('pages.painel_campanha', identificador=ensaio.campanha_id) }}">Ver a coleta deste ensaio</a></p>{% endif %}</div>
       <div class="corte" aria-hidden="true"><div class="solo"></div><div class="anel"></div><div class="regua"></div></div>
     </div>
     {% if ensaio and ensaio.defeito %}<section class="cartao">{{ aviso_defeito(ensaio.defeito) }}</section>{% endif %}
@@ -40,6 +43,53 @@
     </section>
     {% endif %}
     {% if not ensaio %}
+    <section id="novo" class="cartao novo" aria-labelledby="titulo-novo">
+      {% if ativas %}<details><summary id="titulo-novo">Iniciar outro ensaio</summary>{% else %}<h2 id="titulo-novo">Novo ensaio</h2>{% endif %}
+      {% if ambiente.key == 'simulado' %}
+      <form id="form-simulacao" class="form-novo" method="post" action="{{ url_for('pages.gerar_simulacao') }}">
+        <input type="hidden" name="selecao" value="cartoes">
+        <input type="hidden" name="gateway" id="gateway" value="{{ novo.esp or '' }}">
+        <div class="linha-esp"><span class="rotulo">ESP principal</span>
+          {% if novo.gateways|length > 1 %}<nav class="esps" aria-label="Escolher a ESP">{% for g in novo.gateways %}<a class="esp" href="?esp={{ g }}#novo" data-esp="{{ g }}"{% if g == novo.esp %} aria-current="true"{% endif %}>{{ g }}</a>{% endfor %}</nav>
+          {% else %}<strong class="esp-unica">{{ novo.esp }}</strong>{% endif %}
+        </div>
+        <div id="selecao" data-gateway="{{ novo.esp or '' }}">{{ cartoes(novo) }}</div>
+        <div class="linha-inicio">
+          <div class="campo-nome"><label for="nome-simulacao">Nome do ensaio</label>
+          <input id="nome-simulacao" name="nome" value="{{ novo.nome }}" maxlength="80" required></div>
+          <button type="submit" id="iniciar" class="iniciar"{% if not novo.itens|selectattr('selecionavel')|list %} disabled{% endif %}>Iniciar simulação</button>
+        </div>
+        <p id="novo-aviso" class="aviso-controle" role="alert"></p>
+        <details id="avancado"><summary>Configurações avançadas</summary>
+          <label for="quantidade">Leituras por equipamento</label>
+          <select id="quantidade" name="quantidade">
+            {% for n in leituras_permitidas %}<option value="{{ n }}"{% if loop.last %} selected{% endif %}>{{ n }} leituras</option>{% endfor %}
+          </select>
+          <label for="envio">Envio das leituras</label>
+          <select id="envio" name="envio">
+            <option value="tempo-real" selected>Uma por segundo, em tempo real</option>
+            <option value="agora">De uma vez (1 s simulado entre leituras)</option>
+          </select>
+        </details>
+      </form>
+      {% else %}
+      <p class="espera"><strong>Aguardando equipamento.</strong> A ESP ainda não informa quais infiltrômetros estão ligados: essa descoberta depende do acordo com a equipe do hardware.</p>
+      {% if simulacao_ocupa %}<p class="falha" role="status">⚠ A ESP está ocupada por uma simulação. Encerre-a no ambiente simulado antes de iniciar a coleta.</p>{% endif %}
+      <details id="manual"><summary>Configuração manual</summary>
+        <h3>Iniciar ensaio em campo</h3>
+        <p class="falha">Presença não confirmada: os ensaios são abertos sem saber se os infiltrômetros estão ligados à ESP.</p>
+        <form id="config" class="form-novo" method="post" action="{{ url_for('pages.iniciar_com_equipamento') }}">
+          {{ seletor("controle-", infiltrometros, gateways, minimo_equipamentos) }}
+          <label for="nome">Nome do ensaio</label>
+          <input id="nome" name="nome" maxlength="80" required value="{{ novo.nome }}">
+          <p>Cada infiltrômetro escolhido ganha um ensaio vazio, que recebe as leituras repassadas pela ESP. A ESP consulta os ensaios ativos em <code>/api/gateways/&lt;id&gt;</code>.</p>
+          <button type="submit"{% if simulacao_ocupa %} disabled{% endif %}>Iniciar coleta <span aria-hidden="true">→</span></button>
+          <p id="novo-aviso" class="aviso-controle" role="alert"></p>
+        </form>
+      </details>
+      {% endif %}
+      {% if ativas %}</details>{% endif %}
+    </section>
     <section id="infiltrometros" class="cartao unidades-secao" aria-labelledby="titulo-unidades">
       <h2 id="titulo-unidades">Infiltrômetros</h2>
       <p>{{ 'A ESP simulada gera as leituras pela mesma API do hardware.' if ambiente.key == 'simulado' else 'A ESP (gateway) recebe as leituras de todos os infiltrômetros e as repassa ao painel.' }} Abra um infiltrômetro para ver só os ensaios, os indicadores, os gráficos e as leituras dele.</p>
@@ -52,48 +102,11 @@
       <p>Encerre os ensaios excedentes. Até lá, não é possível abrir um novo para: {% for i in duplicados %}<a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=i) }}">{{ i }}</a>{{ ', ' if not loop.last }}{% endfor %}.</p>
     </section>
     {% endif %}
-    <section id="visao-geral" class="cartao" aria-labelledby="titulo-visao">
-      <h2 id="titulo-visao">Visão geral da coleta</h2>
-      <label for="visao-campanha">Campanha</label>
-      <select id="visao-campanha" data-escolhida="{{ campanhas[0].campaign_id if campanhas else '' }}">
-        {% for c in campanhas %}<option value="{{ c.campaign_id }}">{{ c.name }} · {{ c.created_at[:16]|replace('T', ' ') }}</option>{% endfor %}
-      </select>
-      <p id="visao-aviso" class="ajuda" role="status" aria-live="polite">{{ '' if campanhas else ('Nenhuma campanha registrada. Inicie uma simulação.' if ambiente.key == 'simulado' else 'Nenhuma campanha registrada. Aguardando equipamento.') }}</p>
-      <div id="visao-conteudo"{% if not campanhas %} hidden{% endif %}>
-        <p class="origem-arquivo">Origem: <span class="selo">{{ ambiente.label }}</span> · campanha <code id="visao-id">{{ campanhas[0].campaign_id[:8] if campanhas else '—' }}</code></p>
-        <div class="acoes"><a id="visao-baixar" class="botao" href="{{ url_for('api.exportar_campanha', identificador=campanhas[0].campaign_id) if campanhas else '#' }}">Baixar CSV geral</a></div>
-        <div class="rolagem"><table aria-label="Última leitura de cada infiltrômetro da campanha"><thead><tr><th>Infiltrômetro</th><th>Estado</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Medições</th></tr></thead><tbody id="visao-corpo"></tbody></table></div>
-        <div class="graficos-lado">
-          <div><h3>Pressão do ar × tempo</h3><svg id="visao-ar" class="grafico-svg" role="img" aria-label="Pressão do ar em kPa de cada infiltrômetro ao longo do tempo"></svg></div>
-          <div><h3>Pressão da coluna d’água × tempo</h3><svg id="visao-agua" class="grafico-svg" role="img" aria-label="Pressão da coluna d’água em kPa de cada infiltrômetro ao longo do tempo"></svg></div>
-        </div>
-        <p class="legenda">O tempo é o de cada equipamento, contado desde o início do próprio ensaio; os relógios não são sincronizados.</p>
-      </div>
-      <noscript><p>Ative o JavaScript para ver a comparação. O CSV geral pode ser baixado pelo botão acima.</p></noscript>
-    </section>
+    {{ visao_geral(ambiente, campanhas) }}
     {% endif %}
     <div class="grade">
-      {% if not ensaio and ambiente.key == 'simulado' %}
-      <section class="cartao">
-        <h2>Configurar a simulação</h2>
-        <p>Escolha quantos equipamentos vão realizar o ensaio. Uma ESP simulada repassa as leituras de todos pela mesma API do hardware.</p>
-        <form id="form-simulacao" method="post" action="{{ url_for('pages.gerar_simulacao') }}">
-          {{ seletor("", infiltrometros, gateways, minimo_equipamentos) }}
-          <label for="quantidade">Leituras por equipamento</label>
-          <select id="quantidade" name="quantidade">
-            {% for n in leituras_permitidas %}<option value="{{ n }}">{{ n }} leituras</option>{% endfor %}
-          </select>
-          <label for="envio">Envio das leituras</label>
-          <select id="envio" name="envio">
-            <option value="agora">De uma vez (1 s simulado entre leituras)</option>
-            <option value="tempo-real">Uma por segundo, em tempo real</option>
-          </select>
-          <button type="submit">Iniciar simulação</button>
-        </form>
-      </section>
-      {% endif %}
       <section class="cartao" id="controle" data-id="{{ ensaio.id if ensaio else '' }}">
-        <h2>{{ 'Controle do ensaio' if ensaio else ('Simulações em andamento' if ambiente.key == 'simulado' else 'Controle de ensaios') }}</h2>
+        <h2>{{ 'Controle do ensaio' if ensaio else ('Simulações em andamento' if ambiente.key == 'simulado' else 'Coletas em andamento') }}</h2>
         {% if ensaio %}
         <p class="rotulo">Identificador do ensaio</p><code>{{ ensaio.id }}</code>
         <p class="origem-arquivo">Origem: <span class="selo">{{ ambiente.label }}</span> · campanha <code>{{ ensaio.campanha_id[:8] if ensaio.campanha_id else 'sem campanha' }}</code></p>
@@ -113,37 +126,27 @@
         </form>
         {% endif %}
         {% else %}
-        {% for g in resumo_gateways if g.ensaios_ativos %}
-        <div class="ativos" data-gateway="{{ g.gateway_id }}">
-          <p class="rotulo">Ensaios ativos via {{ g.gateway_id }}</p>
-          <ul class="ensaios">
-            {% for item in g.ensaios_ativos %}<li><a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=item.infiltrometro_id, ensaio=item.ensaio_id) }}"><strong>{{ item.infiltrometro_id }}</strong> · {{ item.nome }}</a> <small class="codigo-curto">{{ item.ensaio_id[:8] }}</small></li>{% endfor %}
-          </ul>
-          <div class="acoes"><button type="button" class="encerrar-gateway" data-gateway="{{ g.gateway_id }}">Encerrar os {{ g.ensaios_ativos|length }} ensaio{{ 's' if g.ensaios_ativos|length != 1 }} da {{ g.gateway_id }}</button></div>
+        {% for c in ativas %}{% set n = historico|selectattr('campanha_id', 'equalto', c.campaign_id)|rejectattr('encerrado')|list|length %}
+        <div class="ativos" data-campanha="{{ c.campaign_id }}">
+          <p><a href="{{ url_for('pages.painel_campanha', identificador=c.campaign_id) }}"><strong>{{ c.name }}</strong></a> <small class="codigo-curto">via {{ c.gateway_id or 'sem ESP' }} · {{ n }} ensaio{{ 's' if n != 1 }} ativo{{ 's' if n != 1 }} · {{ c.campaign_id[:8] }}</small></p>
+          <div class="acoes"><a class="botao" href="{{ url_for('pages.painel_campanha', identificador=c.campaign_id) }}">Acompanhar</a>
+            <button type="button" class="secundario encerrar-campanha" data-campanha="{{ c.campaign_id }}" data-gateway="{{ c.gateway_id or '' }}" data-ensaios="{{ n }}" data-nome="{{ c.name }}">Encerrar coleta</button></div>
         </div>
+        {% else %}<p>{{ 'Simulação parada.' if ambiente.key == 'simulado' else 'Nenhuma coleta em andamento.' }}</p>{% endfor %}
+        {% for g in historico|selectattr('campanha_id', 'none')|rejectattr('encerrado')|map(attribute='gateway_id')|reject('none')|unique %}
+        <div class="ativos" data-gateway="{{ g }}"><p class="rotulo">Ensaios ativos anteriores às campanhas, via {{ g }}</p>
+          <div class="acoes"><button type="button" class="secundario encerrar-gateway" data-gateway="{{ g }}">Encerrar os ensaios antigos da {{ g }}</button></div></div>
         {% endfor %}
-        {% if ambiente.key == 'simulado' %}
-        {% if not resumo_gateways|selectattr('ensaios_ativos')|list %}<p>Simulação parada.</p>{% endif %}
-        {% else %}
-        <h3>Iniciar ensaio em campo</h3>
-        {% if simulacao_ocupa %}<p class="falha" role="status">⚠ A ESP está ocupada por uma simulação. Encerre-a no ambiente simulado antes de iniciar a coleta.</p>{% endif %}
-        <form id="config" method="post" action="{{ url_for('pages.iniciar_com_equipamento') }}">
-          {{ seletor("controle-", infiltrometros, gateways, minimo_equipamentos) }}
-          <label for="nome">Nome do ensaio</label>
-          <input id="nome" name="nome" maxlength="80" required placeholder="Ex.: Parcela A — repetição 1">
-          <p>Para coleta com equipamento. Cada infiltrômetro escolhido ganha um ensaio vazio, que recebe as leituras repassadas pela ESP. A ESP consulta os ensaios ativos em <code>/api/gateways/&lt;id&gt;</code>.</p>
-          <button type="submit"{% if simulacao_ocupa %} disabled{% endif %}>Iniciar coleta <span aria-hidden="true">→</span></button>
-        </form>
-        {% endif %}
         {% endif %}
         <p id="aviso" role="status" aria-live="polite"></p>
       </section>
     </div>
     {% if ensaio %}
     <section id="registros" class="cartao tabela"><h2>Medições do ensaio</h2>
-      <div class="rolagem"><table aria-label="Medições em ordem de gravação"><thead><tr><th>Sequência</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Recebido em</th>{% if legado %}<th>Nível (mm, legado)</th>{% endif %}</tr></thead>
-      <tbody>{% for linha in linhas %}<tr><td>{{ linha.sequencia }}</td><td>{{ linha.tempo_ms|medida }}</td><td>{{ linha.pressao_ar_kpa|medida }}</td><td>{{ linha.pressao_coluna_agua_kpa|medida }}</td><td>{{ linha.recebido_em or '—' }}</td>{% if legado %}<td>{{ linha.nivel_mm|medida }}</td>{% endif %}</tr>
+      <div class="rolagem"><table aria-label="Medições, das mais recentes para as mais antigas"><thead><tr><th>Sequência</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Recebido em</th>{% if legado %}<th>Nível (mm, legado)</th>{% endif %}</tr></thead>
+      <tbody>{% for linha in (linhas[-50:]|reverse) %}<tr><td>{{ linha.sequencia }}</td><td>{{ linha.tempo_ms|medida }}</td><td>{{ linha.pressao_ar_kpa|medida }}</td><td>{{ linha.pressao_coluna_agua_kpa|medida }}</td><td>{{ linha.recebido_em or '—' }}</td>{% if legado %}<td>{{ linha.nivel_mm|medida }}</td>{% endif %}</tr>
       {% else %}<tr><td class="vazio" colspan="{{ 6 if legado else 5 }}">{{ 'Aguardando a primeira medição.' if ensaio and not ensaio.encerrado else 'Nenhuma medição registrada.' }}</td></tr>{% endfor %}</tbody></table></div>
+      {% if linhas|length > 50 %}<p class="ajuda">Mais recentes primeiro: mostrando 50 de {{ linhas|length }} medições. A série completa está no CSV e na <a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=ensaio.infiltrometro_id, ensaio=ensaio.id) if ensaio.infiltrometro_id else '#' }}">página do infiltrômetro</a>.</p>{% endif %}
     </section>
     {% else %}
     <section id="historico" class="cartao tabela"><h2>Histórico de medições · {{ ambiente.label }}</h2>
@@ -152,6 +155,7 @@
       {% if sem_origem %}<details><summary>Ensaios com origem não identificada ({{ sem_origem|length }})</summary>{{ tabela_historico(sem_origem, nomes_campanhas) }}</details>{% endif %}
     </section>
     {% endif %}
+    {% include "_encerrar.jinja" %}
   </main>
 </body>
 </html>

@@ -1,0 +1,27 @@
+{#- Comparação das séries de uma campanha. Com ``fixa``, mostra só essa campanha (tela da coleta). -#}
+{% macro visao_geral(ambiente, campanhas, fixa=none) %}
+<section id="visao-geral" class="cartao" aria-labelledby="titulo-visao"{% if fixa %} data-campanha="{{ fixa }}"{% endif %}>
+  <h2 id="titulo-visao">{{ 'Leituras da coleta' if fixa else 'Visão geral da coleta' }}</h2>
+  {% if not fixa %}
+  <label for="visao-campanha">Campanha</label>
+  <select id="visao-campanha" data-escolhida="{{ campanhas[0].campaign_id if campanhas else '' }}">
+    {% for c in campanhas %}<option value="{{ c.campaign_id }}">{{ c.name }} · {{ c.created_at[:16]|replace('T', ' ') }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <p id="visao-aviso" class="ajuda" role="status" aria-live="polite">{{ '' if (campanhas or fixa) else ('Nenhuma campanha registrada. Inicie uma simulação.' if ambiente.key == 'simulado' else 'Nenhuma campanha registrada. Aguardando equipamento.') }}</p>
+  <div id="visao-conteudo"{% if not (campanhas or fixa) %} hidden{% endif %}>
+    {% if not fixa %}
+    <p class="origem-arquivo">Origem: <span class="selo">{{ ambiente.label }}</span> · campanha <code id="visao-id">{{ campanhas[0].campaign_id[:8] if campanhas else '—' }}</code></p>
+    <div class="acoes"><a id="visao-baixar" class="botao" href="{{ url_for('api.exportar_campanha', identificador=campanhas[0].campaign_id) if campanhas else '#' }}">Baixar CSV geral</a>
+      <a id="visao-abrir" class="secundario" href="{{ url_for('pages.painel_campanha', identificador=campanhas[0].campaign_id) if campanhas else '#' }}">Abrir a coleta</a></div>
+    {% endif %}
+    <div class="rolagem"><table aria-label="Última leitura de cada infiltrômetro da campanha"><thead><tr><th>Infiltrômetro</th><th>Estado</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Medições</th></tr></thead><tbody id="visao-corpo"></tbody></table></div>
+    <div class="graficos-lado">
+      <div><h3>Pressão do ar (kPa) × tempo (s)</h3><svg id="visao-ar" class="grafico-svg" role="img" aria-label="Pressão do ar em kPa de cada infiltrômetro ao longo do tempo"></svg></div>
+      <div><h3>Pressão da coluna d’água (kPa) × tempo (s)</h3><svg id="visao-agua" class="grafico-svg" role="img" aria-label="Pressão da coluna d’água em kPa de cada infiltrômetro ao longo do tempo"></svg></div>
+    </div>
+    <p class="legenda">Cada infiltrômetro tem cor e traço próprios, identificados na tabela acima. O tempo é o de cada equipamento, contado desde o início do próprio ensaio; os relógios não são sincronizados.</p>
+  </div>
+  <noscript><p>Ative o JavaScript para ver a comparação. Os arquivos CSV continuam disponíveis pelos botões de download.</p></noscript>
+</section>
+{% endmacro %}

@@ -16,19 +16,65 @@ function mostrarEstado(unidade) {
     ? `offline após ${Math.round(unidade.limite_s)} s sem dados` : "";
 }
 
-// ``novas`` são acrescentadas ao fim; numa série recomeçada a tabela é refeita.
-function mostrarEnsaio({ medicoes, novas, recomecou }, legado) {
+const PAGINA = 50;
+
+function linhaDeMedicao(m, legado) {
+  return linhaDeTabela([m.sequencia, medida(m.tempo_ms), medida(m.pressao_ar_kpa),
+    medida(m.pressao_coluna_agua_kpa), m.recebido_em, ...(legado ? [medida(m.nivel_mm)] : [])]);
+}
+
+// Tabela com as mais recentes primeiro (C08): começa com o que o servidor enviou,
+// recebe as novas no topo e mostra as anteriores sob demanda, a partir da série já carregada.
+class TabelaDeMedicoes {
+  constructor(legado) {
+    this.legado = legado;
+    this.corpo = document.querySelector("#corpo-medicoes");
+    this.contagem = document.querySelector("#contagem-medicoes");
+    this.mais = document.querySelector("#mais-medicoes");
+    this.mostradas = Number(this.corpo.dataset.mostradas || 0);
+    this.medicoes = [];
+    this.mais?.addEventListener("click", () => this.anteriores());
+  }
+
+  #linhas(lista) {
+    return lista.slice().reverse().map((m) => linhaDeMedicao(m, this.legado));
+  }
+
+  atualizar(medicoes, novas, recomecou) {
+    this.medicoes = medicoes;
+    if (recomecou || !this.mostradas) {
+      if (!medicoes.length) return;
+      this.mostradas = Math.min(Math.max(this.mostradas, PAGINA), medicoes.length);
+      this.corpo.replaceChildren(...this.#linhas(medicoes.slice(-this.mostradas)));
+    } else if (novas.length) {
+      this.corpo.prepend(...this.#linhas(novas));
+      this.mostradas += novas.length;
+    }
+    this.#rodape();
+  }
+
+  anteriores() {
+    const fim = this.medicoes.length - this.mostradas;
+    const lote = this.medicoes.slice(Math.max(0, fim - PAGINA), fim);
+    this.corpo.append(...this.#linhas(lote));
+    this.mostradas += lote.length;
+    this.#rodape();
+  }
+
+  #rodape() {
+    const total = this.medicoes.length;
+    if (this.contagem) this.contagem.textContent = `Mais recentes primeiro: ${this.mostradas} de ${total} medições.`;
+    if (this.mais) this.mais.hidden = this.mostradas >= total;
+  }
+}
+
+function mostrarEnsaio({ medicoes, novas, recomecou }, tabela) {
   const ultima = medicoes[medicoes.length - 1];
   document.querySelector("#ind-ar").textContent = medida(ultima?.pressao_ar_kpa);
   document.querySelector("#ind-agua").textContent = medida(ultima?.pressao_coluna_agua_kpa);
   document.querySelector("#ind-quantidade").textContent = medicoes.length;
-  const linhas = novas.map((m) => linhaDeTabela([
-    m.sequencia, medida(m.tempo_ms), medida(m.pressao_ar_kpa), medida(m.pressao_coluna_agua_kpa), m.recebido_em,
-    ...(legado ? [medida(m.nivel_mm)] : [])]));
-  const corpo = document.querySelector("#corpo-medicoes");
-  if (recomecou && medicoes.length) corpo.replaceChildren(...linhas);
-  else corpo.append(...linhas);
-  if (!recomecou && !novas.length) return;
+  tabela.atualizar(medicoes, novas, recomecou);
+  if (!recomecou && !novas.length) return; // sem dados novos, nada é redesenhado
   desenhar(document.querySelector("#grafico-ar"),
     [{ pontos: pontos(medicoes, "pressao_ar_kpa"), classe: "ar" }], "tempo (s) · pressão do ar (kPa)");
   desenhar(document.querySelector("#grafico-agua"),
@@ -42,19 +88,28 @@ export function iniciarPaginaIndividual() {
   const legado = principal.dataset.legado === "sim";
   const aviso = document.querySelector("#aviso");
   const series = new Series();
+  const tabela = ensaio ? new TabelaDeMedicoes(legado) : null;
 
   async function atualizar() {
     const { infiltrometros } = await pedir(comOrigem("/api/infiltrometros", origem));
     atualizarCartoes('.unidade[data-id', infiltrometros, "infiltrometro_id");
     const unidade = infiltrometros.find((u) => u.infiltrometro_id === infiltrometro);
     if (unidade) mostrarEstado(unidade);
-    // Só desenha o que pertence a este equipamento e a este ensaio.
+    // Só desenha o que pertence a este equipamento e a este ensaio, depois de juntar as fatias.
     let falta = Boolean(ensaio);
+    let ultimo = null;
+    const novas = [];
+    let recomecou = false;
     while (falta) {
       const dados = await series.ensaio(ensaio);
       falta = dados.falta;
-      if (dados.id === ensaio && dados.infiltrometro_id === infiltrometro) mostrarEnsaio(dados, legado);
+      if (dados.id !== ensaio || dados.infiltrometro_id !== infiltrometro) return;
+      if (dados.recomecou) novas.length = 0;
+      recomecou ||= dados.recomecou;
+      novas.push(...dados.novas);
+      ultimo = dados;
     }
+    if (ultimo) mostrarEnsaio({ medicoes: ultimo.medicoes, novas, recomecou }, tabela);
     const ativo = unidade?.ensaio_ativo;
     document.querySelector("#novo-ensaio").hidden = !ativo || ativo.id === ensaio;
     aviso.textContent = "";

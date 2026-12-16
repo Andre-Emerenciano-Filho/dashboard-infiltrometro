@@ -54,6 +54,13 @@ class ExperimentManager:
     def active_sessions(self, device_id: str) -> list[Session]:
         return [s for s in self._sessions.sessions() if s.device_id == device_id and not s.closed]
 
+    def busy_devices(self) -> set[str]:
+        """Infiltrômetros com ensaio ativo, de qualquer origem."""
+        return {s.device_id for s in self._sessions.sessions() if not s.closed}
+
+    def campaign_sessions(self, campaign_id: str) -> list[Session]:
+        return [s for s in self._sessions.sessions() if s.campaign_id == campaign_id]
+
     def campaign(self, campaign_id: str) -> Campaign | None:
         return self._campaigns.get(campaign_id)
 

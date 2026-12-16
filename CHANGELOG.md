@@ -1,5 +1,20 @@
 # Changelog
 
+## Não lançado — Plano C (15/12/2026)
+
+### Adicionado
+- C03: cartões com os infiltrômetros da ESP (online, offline ou ocupado), seleção explícita, contagem, troca de ESP e atualização da disponibilidade (`GET /api/gateways/<id>/disponibilidade`). Inventário simulado configurável, sem limite de quatro.
+- C04: simulação iniciada com um toque (nome sugerido, 20 leituras em tempo real); erros aparecem junto ao botão.
+- C05: tela da coleta (`/painel/campanhas/<id>`) com cronômetro, participantes, totais e aviso de servidor indisponível; encerramento com confirmação, preso à campanha (`POST /api/campanhas/<id>/encerrar`, `GET /api/campanhas/<id>`).
+- C06: CSV bruto geral da campanha (`?formato=bruto`), igual à soma dos brutos individuais.
+- C07: na página do infiltrômetro, CSV bruto no topo, contexto do ensaio, outros infiltrômetros da mesma coleta e volta à coleta.
+
+### Alterado
+- C04: iniciar leva à tela da coleta; a coleta real passa para **Configuração manual**, recolhida, enquanto a ESP não informar presença.
+- C06: `GET /api/campanhas/<id>/csv` responde `400` a formato desconhecido (antes ignorava e devolvia o simplificado).
+- C08: a página abre com as 50 medições mais recentes, as mais novas primeiro (antes, todas: 128,1 KiB com 1.204 linhas); **Mostrar 50 anteriores** carrega o restante. Gráficos com unidades e cor e traço distintos por infiltrômetro.
+- C02: cabeçalho fixo e compacto (marca `proj_infiltro`, ambiente e troca de tema sempre visíveis), cores do Plano C, texto mínimo de 16 px, alvos de toque de 48 px e uma ação principal no topo de cada tela.
+
 ## Não lançado — Plano B (15/12/2026)
 
 ### Adicionado

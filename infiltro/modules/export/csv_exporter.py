@@ -12,10 +12,15 @@ from typing import Any, Protocol
 
 from infiltro.core.exceptions import SessionIntegrityError
 from infiltro.modules.devices.device import natural_key
+from infiltro.modules.storage.schema import COLUMNS
 from infiltro.modules.experiment.models import Campaign
 
 INDIVIDUAL_COLUMNS = ("tempo_ms", "pressao_ar_kpa", "pressao_coluna_agua_kpa")
 GENERAL_COLUMNS = ("infiltrometro_id", *INDIVIDUAL_COLUMNS)
+# Bruto geral (C06): colunas v0 do arquivo interno, na mesma ordem, e o contexto dos metadados.
+RAW_COLUMNS = COLUMNS
+RAW_GENERAL_COLUMNS = (*RAW_COLUMNS, "campanha_id", "gateway_id", "origem")
+FILE_PREFIX = {"simulado": "simulado", "equipamento": "real"}
 
 
 class ExportRepository(Protocol):
@@ -38,10 +43,14 @@ class ExportFile:
     content: bytes
 
 
+def _arrival_rows(content: bytes) -> list[dict[str, str]]:
+    """Linhas do snapshot na ordem de chegada (a do arquivo), com o texto original."""
+    return list(csv.DictReader(io.StringIO(content.decode("utf-8-sig"), newline=""), delimiter=";"))
+
+
 def _rows(content: bytes) -> list[dict[str, str]]:
     """Linhas do snapshot, em ordem de ``tempo_ms`` e ``sequencia``, com o texto original."""
-    linhas = csv.DictReader(io.StringIO(content.decode("utf-8-sig"), newline=""), delimiter=";")
-    return sorted(linhas, key=lambda r: (int(r["tempo_ms"]), int(r["sequencia"])))
+    return sorted(_arrival_rows(content), key=lambda r: (int(r["tempo_ms"]), int(r["sequencia"])))
 
 
 def _csv(columns: tuple[str, ...], rows: Iterable[dict[str, str]]) -> bytes:
@@ -71,11 +80,26 @@ class CsvExporter:
                   for ensaio, ensaio_linhas in self.sessions_with_rows(campaign) for linha in ensaio_linhas]
         return ExportFile(f"campanha_{campaign.campaign_id}_geral.csv", _csv(GENERAL_COLUMNS, linhas))
 
+    def general_raw(self, campaign: Campaign) -> ExportFile:
+        """Bruto consolidado: cada linha persistida dos individuais, com o texto original, uma vez.
+
+        Ensaios na ordem do geral simplificado; dentro de cada ensaio, a ordem de chegada do bruto
+        individual, para que a projeção de um ensaio seja idêntica ao arquivo dele. ``campanha_id``,
+        ``gateway_id`` e ``origem`` vêm dos metadados do ensaio; o que não estiver gravado fica vazio.
+        """
+        linhas = [{**linha, "campanha_id": campaign.campaign_id, "gateway_id": ensaio["gateway_id"] or "",
+                   "origem": ensaio["origem"] or ""}
+                  for ensaio, ensaio_linhas in self.sessions_with_rows(campaign, order=_arrival_rows)
+                  for linha in ensaio_linhas]
+        prefixo = FILE_PREFIX.get(campaign.origin, "origem_desconhecida")
+        return ExportFile(f"{prefixo}_campanha_{campaign.campaign_id}_geral_bruto.csv",
+                          _csv(RAW_GENERAL_COLUMNS, linhas))
+
     def campaign_sessions(self, campaign_id: str) -> list[dict[str, Any]]:
         ensaios = [s for s in self._repo.history() if s["campanha_id"] == campaign_id]
         return sorted(ensaios, key=lambda s: (natural_key(s["infiltrometro_id"]), s["criado_em"] or "", s["id"]))
 
-    def sessions_with_rows(self, campaign: Campaign, strict: bool = True,
+    def sessions_with_rows(self, campaign: Campaign, strict: bool = True, order=_rows,
                            ) -> list[tuple[dict[str, Any], list[dict[str, str]]]]:
         """Ensaios da campanha com as linhas de um mesmo corte.
 
@@ -91,4 +115,4 @@ class CsvExporter:
                     raise
                 ensaio["defeito"] = str(erro)
         conteudos = {str(i): c for i, c in self._repo.snapshot_many([s["id"] for s in ensaios]).items()}
-        return [(ensaio, _rows(conteudos[ensaio["id"]])) for ensaio in ensaios]
+        return [(ensaio, order(conteudos[ensaio["id"]])) for ensaio in ensaios]

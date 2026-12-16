@@ -7,7 +7,7 @@
             <tr>
               <td><a href="{{ url_for('pages.painel', identificador=item.id) }}#registros">{{ item.nome }}</a><small class="codigo-curto">{{ item.id[:8] }}</small></td>
               <td>{% if item.infiltrometro_id %}<a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=item.infiltrometro_id, ensaio=item.id) }}">{{ item.infiltrometro_id }}</a>{% else %}—{% endif %}{{ selo_origem(item.origem) }}</td>
-              <td>{{ nomes_campanhas.get(item.campanha_id, 'Sem campanha (histórico)') }}{% if item.campanha_id %}<small class="codigo-curto">{{ item.campanha_id[:8] }}</small>{% endif %}</td>
+              <td>{% if item.campanha_id in nomes_campanhas %}<a href="{{ url_for('pages.painel_campanha', identificador=item.campanha_id) }}">{{ nomes_campanhas[item.campanha_id] }}</a>{% else %}{{ nomes_campanhas.get(item.campanha_id, 'Sem campanha (histórico)') }}{% endif %}{% if item.campanha_id %}<small class="codigo-curto">{{ item.campanha_id[:8] }}</small>{% endif %}</td>
               <td>{{ item.gravacao.strftime('%d/%m/%Y %H:%M') }}</td>
               <td>{{ 'Encerrado' if item.encerrado else 'Ativo' }}{% if item.defeito %}<br><strong>⚠ Requer intervenção</strong>{% endif %}</td>
               <td>{{ item.quantidade }}</td>

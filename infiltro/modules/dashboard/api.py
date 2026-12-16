@@ -13,6 +13,7 @@ from flask import Blueprint, abort, request, send_file
 
 from infiltro.modules.dashboard.pages import unidade_ou_404
 from infiltro.modules.dashboard import environments, incremental
+from infiltro.modules.dashboard.campaign_view import campaign_summary
 from infiltro.modules.dashboard.runtime import runtime
 from infiltro.core.exceptions import ValidationError
 from infiltro.modules.devices.device import natural_key
@@ -99,9 +100,29 @@ def detalhar_gateway(gateway):
     return {**resumo, "campanha_ativa": campanha.to_json() if campanha else None}
 
 
+@bp.get("/gateways/<gateway>/disponibilidade")
+def disponibilidade(gateway):
+    """Infiltrômetros que a ESP informa, com presença, ocupação e última confirmação (C03, aditiva).
+
+    ``origem=simulado`` consulta o inventário simulado; sem ela (ou ``equipamento``), o real,
+    que ainda não tem descoberta: ``descoberta`` vem ``false`` e a lista, vazia.
+    """
+    origem = _origem_pedida() or "equipamento"
+    try:
+        itens = runtime().availability(origem).of(gateway)
+    except UnknownGatewayError:
+        abort(404)
+    lista = [a.to_json() for a in itens or ()]
+    return {"gateway_id": gateway, "origem": origem, "descoberta": itens is not None, "infiltrometros": lista,
+            "disponiveis": sum(a["selecionavel"] for a in lista), "total": len(lista)}
+
+
 @bp.post("/gateways/<gateway>/encerrar")
 def encerrar_gateway(gateway):
-    """Encerra de uma vez todos os ensaios ativos vinculados ao gateway."""
+    """Encerra de uma vez todos os ensaios ativos vinculados ao gateway (rota antiga, mantida).
+
+    O painel usa ``POST /api/campanhas/<id>/encerrar``, presa à coleta exibida (C05).
+    """
     rt = runtime()
     try:
         rt.devices.gateway(gateway)
@@ -178,7 +199,40 @@ def listar_campanhas():
 
 @bp.get("/campanhas/<uuid:identificador>/csv")
 def exportar_campanha(identificador):
-    return _download(runtime().exporter.general(_campanha_ou_404(identificador)))
+    """``formato=simplificado`` (padrão: ID e três grandezas) ou ``bruto`` (consolidado dos brutos, C06)."""
+    campanha = _campanha_ou_404(identificador)
+    formato = request.args.get("formato", "simplificado")
+    if formato == "bruto":
+        return _download(runtime().exporter.general_raw(campanha))
+    if formato != "simplificado":
+        raise ValidationError("formato deve ser simplificado ou bruto.")
+    return _download(runtime().exporter.general(campanha))
+
+
+@bp.get("/campanhas/<uuid:identificador>")
+def resumo_campanha(identificador):
+    """Estado da coleta para a tela de acompanhamento: participantes, totais e horário do servidor."""
+    rt = runtime()
+    campanha = _campanha_ou_404(identificador)
+    return campaign_summary(campanha, rt.storage.historico(), rt.devices_of(campanha.origin))
+
+
+@bp.post("/campanhas/<uuid:identificador>/encerrar")
+def encerrar_campanha(identificador):
+    """Encerra só esta campanha: uma página antiga não alcança a coleta seguinte da mesma ESP (C05).
+
+    Interrompe antes a simulação em tempo real dela. Repetir o pedido não muda nada.
+    """
+    rt = runtime()
+    campanha = _campanha_ou_404(identificador)
+    ativos = [s.session_id for s in rt.experiments.campaign_sessions(campanha.campaign_id) if not s.closed]
+    if not rt.simulation_runner.cancel(campanha.campaign_id):
+        logger.warning("Simulação da campanha %s não parou no prazo; encerrando os ensaios mesmo assim",
+                       campanha.campaign_id)
+    rt.experiments.close_campaign(campanha.campaign_id)
+    logger.info("Campanha %s encerrada pelo painel (%d ensaio(s) ativos)", campanha.campaign_id, len(ativos))
+    return {"campanha_id": campanha.campaign_id, "encerrados": ativos, "ja_encerrada": not campanha.active,
+            "estado": "encerrada"}
 
 
 @bp.get("/campanhas/<uuid:identificador>/medicoes")

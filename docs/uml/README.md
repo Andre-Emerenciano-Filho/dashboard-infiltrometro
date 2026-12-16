@@ -1,6 +1,6 @@
 # Diagramas UML — proj_infiltro
 
-> Os diagramas representam a implementação de 15/12/2026 (Plano B), com dados simulados. Detalhes em [`../architecture.md`](../architecture.md), nos [ADRs](../adr/README.md) e no [README principal](../../README.md).
+> Os diagramas representam a implementação de 15/12/2026 (Plano C), com dados simulados. Detalhes em [`../architecture.md`](../architecture.md), nos [ADRs](../adr/README.md) e no [README principal](../../README.md).
 
 ## Fontes e imagens
 

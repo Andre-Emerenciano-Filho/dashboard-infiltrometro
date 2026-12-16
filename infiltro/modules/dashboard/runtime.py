@@ -10,11 +10,13 @@ from typing import Any
 from flask import current_app
 
 from infiltro.config import Settings
+from infiltro.modules.devices.availability import AvailabilityService, NoDiscovery
 from infiltro.modules.devices.device_manager import DeviceManager
 from infiltro.modules.experiment.campaign_store import JsonCampaignStore
 from infiltro.modules.experiment.experiment_manager import ExperimentManager
 from infiltro.modules.experiment.session_store import CsvSessionStore
 from infiltro.modules.export.csv_exporter import CsvExporter
+from infiltro.modules.gateway.mock_inventory import MockInventory
 from infiltro.modules.gateway.simulation_runner import SimulationRunner
 
 # Um ExperimentManager (e um lock de ciclo de vida) por objeto de armazenamento.
@@ -36,9 +38,11 @@ class Runtime:
     settings: Settings
     simulations: list[Thread] = field(default_factory=list)
     simulation_runner: SimulationRunner = field(init=False)
+    inventory: MockInventory = field(init=False)
 
     def __post_init__(self) -> None:
         self.simulation_runner = SimulationRunner(self.simulations, self.settings.max_simulations)
+        self.inventory = MockInventory(self.settings.simulated_inventory)
 
     @property
     def storage(self) -> Any:
@@ -63,6 +67,11 @@ class Runtime:
     def devices(self) -> DeviceManager:
         """Registro de infiltrômetros e gateways sobre o armazenamento atual (ADR-0006)."""
         return self.devices_of(None)
+
+    def availability(self, origin: str | None) -> AvailabilityService:
+        """Presença e ocupação por ESP: inventário simulado ou, no real, sem descoberta ainda (C03)."""
+        fonte = self.inventory if origin == "simulado" else NoDiscovery(self.settings.gateways)
+        return AvailabilityService(fonte, self.experiments.busy_devices)
 
     def devices_of(self, origin: str | None) -> DeviceManager:
         """Registro de um ambiente. Os IDs configurados são do equipamento: a simulação lista só o que simulou."""

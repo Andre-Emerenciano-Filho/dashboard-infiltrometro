@@ -45,6 +45,19 @@ class SimulationRunner:
             thread.start()
             return thread
 
+    def is_running(self, label: str) -> bool:
+        return any(t.is_alive() and t.name == f"simulacao-{label}" for t in list(self._threads))
+
+    def cancel(self, label: str, timeout: float = 5.0) -> bool:
+        """Pede o cancelamento das simulações com ``label`` e aguarda; ``True`` se terminaram."""
+        with self._lock:
+            alvo = [(t, e) for t, e in self._stops.items() if t.is_alive() and t.name == f"simulacao-{label}"]
+        for _thread, parar in alvo:
+            parar.set()
+        for thread, _parar in alvo:
+            thread.join(timeout)
+        return all(not t.is_alive() for t, _ in alvo)
+
     def cancel_all(self, timeout: float = 5.0) -> bool:
         """Pede o cancelamento de todas e aguarda; ``True`` se todas terminaram no prazo."""
         with self._lock:

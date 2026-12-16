@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from selecao import MINIMO_EQUIPAMENTOS
+from infiltro.modules.gateway.mock_inventory import DEFAULT_LAYOUT
 from infiltro.modules.gateway.series import DEFAULT_GATEWAY_IDS, KNOWN_DEVICE_IDS
 
 RAIZ_PROJETO = Path(__file__).resolve().parent.parent
@@ -26,6 +27,8 @@ class Settings:
     allowed_readings: tuple[int, ...] = (5, 10, 20)
     minimum_devices: int = MINIMO_EQUIPAMENTOS
     max_simulations: int = 4  # simulações do painel em tempo real ao mesmo tempo (ADR-0002)
+    # ESPs simuladas e quantos infiltrômetros cada uma informa (online, offline): demonstração da C03.
+    simulated_inventory: tuple[tuple[str, int, int], ...] = DEFAULT_LAYOUT
     template_folder: Path = RAIZ_PROJETO / "web" / "templates"
     static_folder: Path = RAIZ_PROJETO / "web" / "assets"
 

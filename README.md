@@ -270,49 +270,61 @@ Prepare o ambiente Python novamente na pasta de destino (inclusive de Windows pa
 
 | | Coleta em campo (`/painel` ou `/painel/real`) | Simulação de ensaio (`/painel/simulado`) |
 | :--- | :--- | :--- |
-| Identidade | Azul, ícone de equipamento, rótulo **REAL** | Verde, ícone de frasco, rótulo **SIMULADO** |
+| Identidade | Azul (#175AC9), ícone de equipamento, rótulo **REAL** | Verde (#08794F), ícone de frasco, rótulo **SIMULADO** |
+| Ação no topo | **Novo ensaio** (ou **Acompanhar coleta**, se houver coleta ativa) | **Novo ensaio** (ou **Acompanhar simulação**) |
 | Dados | Só ensaios de origem `equipamento` | Só ensaios de origem `simulado` |
 | Sem fonte ativa | **Aguardando equipamento** | **Simulação parada** |
-| Controles | Iniciar coleta | Configurar e iniciar simulação |
+| Início | **Configuração manual**, recolhida, até a ESP informar quais infiltrômetros estão ligados | Cartões dos infiltrômetros da ESP simulada |
 
-A troca de ambiente não inicia, encerra nem altera coletas. Um link direto para um ensaio abre no ambiente da origem dele; sem origem gravada, a tela fica cinza com **Origem não identificada**. O modo claro ou escuro é escolhido à parte. A origem não aparece dentro dos CSVs: confira o rótulo e o identificador da campanha ao lado do botão de download.
+A troca de ambiente não inicia, encerra nem altera coletas. Um link direto para um ensaio abre no ambiente da origem dele; sem origem gravada, a tela fica cinza com **Origem não identificada**. O modo claro ou escuro é escolhido à parte, no botão de contraste do cabeçalho, e vale nas duas telas. O cabeçalho fica fixo no topo, com o ambiente sempre visível; em telas estreitas, os atalhos de seção são ocultados.
 
 > Quando um cliente abre um ensaio pela API sem informar `origem`, o servidor grava `equipamento` e o painel o trata como coleta real.
 
 A tela real ainda **não foi validada com equipamento**: sem a ESP, ela só mostra o estado de espera.
 
-**Demonstração:** abra `/painel` (espera, sem leituras); vá a **Simulação de ensaio**, preencha **Ou informe os IDs** com `INF-01, INF-02, INF-03, INF-04, INF-05` e clique em **Iniciar simulação**; baixe o CSV geral na visão geral e o individual na página do `INF-02`.
+### Tutorial: uma simulação com cinco infiltrômetros
 
-### Primeiro ensaio com dados simulados
+1. Abra **Simulação de ensaio** (`/painel/simulado`). A seção **Novo ensaio** mostra a `ESP-01` simulada e um cartão por infiltrômetro: `INF-01` a `INF-05` online e marcados, `INF-06` offline e bloqueado. A contagem diz **5 selecionados de 6**.
 
-1. Em **Simulação de ensaio**, no quadro **Configurar a simulação**, escolha o **Gateway** (hoje só `ESP-01`), a **Quantidade de equipamentos** (de 1 a 4: `INF-01`, `INF-02`, `INF-03`, `INF-04`, nessa ordem), as **Leituras por equipamento** (5, 10 ou 20) e o **Envio das leituras**. Para usar outros IDs, preencha **Ou informe os IDs** (por exemplo `INF-05, INF-06`), que substitui a quantidade. Clique em **Iniciar simulação**.
-   - **De uma vez:** grava tudo na hora, com 1 s simulado entre leituras. Com 1 equipamento, o painel abre direto o ensaio; com 2 ou mais, volta à lista **Infiltrômetros**.
-   - **Uma por segundo, em tempo real:** envia em segundo plano no servidor. Os equipamentos aparecem **Online** enquanto recebem, e o envio continua mesmo com o navegador fechado.
-2. A ESP simulada repassa as leituras de todos os escolhidos, intercaladas (uma de cada infiltrômetro por rodada). Cada equipamento ganha o próprio ensaio e CSV; os demais não recebem nada. Com 1 equipamento e cinco leituras, a sequência vai de 1 a 5.
-3. O ensaio simulado termina encerrado. Em **Histórico**, clique no nome para rever as medições ou em **Baixar CSV**.
+   ![Preparação da simulação, 1280 × 800](docs/validation/evidencias_C09/1280_claro_preparacao.png)
 
-### Controle de ensaios (equipamento real)
+2. Desmarque os que não quiser (ou use **Limpar** e marque um a um). O nome já vem sugerido e pode ser editado. Clique em **Iniciar simulação**: nada precisa ser digitado.
+3. O painel abre a **tela da coleta**, com cronômetro, registros gravados, quantos comunicam, a última leitura e um cartão por infiltrômetro (**Recebendo**, **Aguardando primeira leitura**, **Sem comunicação**, **Falha de leitura** ou **Encerrado**). A simulação envia uma leitura por segundo de cada um, no servidor, mesmo com o navegador fechado.
 
-1. Escolha o **Gateway** (`ESP-01`), a **Quantidade de equipamentos** (de 1 a 4, sempre os primeiros IDs) e preencha **Nome do ensaio**.
-2. Clique em **Iniciar coleta** (no ambiente **Coleta em campo**). Cada infiltrômetro escolhido ganha um ensaio vazio e o próprio CSV, vinculados à `ESP-01`. Com 2 ou mais, o painel lista **Ensaios ativos via ESP-01**, com link para cada infiltrômetro.
+   ![Tela da coleta em 390 × 844, tema escuro](docs/validation/evidencias_C09/390_escuro_coleta.png)
+
+4. Para terminar antes, toque em **Encerrar coleta** e confirme. O diálogo diz o nome, a ESP, quantos ensaios serão encerrados e se a simulação será interrompida; só essa coleta é afetada.
+5. Com a coleta encerrada, o topo oferece **Baixar CSV bruto geral**. Abaixo, há o CSV simplificado geral e, por infiltrômetro, o bruto e o simplificado. Toque num cartão para abrir o infiltrômetro; **Baixar CSV bruto** fica no topo dessa página.
+
+Em **Configurações avançadas** escolhem-se as leituras por equipamento (5, 10 ou 20; padrão 20) e o envio (uma por segundo, ou todas de uma vez). O inventário simulado padrão é uma `ESP-01` com cinco infiltrômetros online e um offline. Ele é definido em `Settings.simulated_inventory`; os testes usam, por exemplo, `parse_layout("ESP-01:5:1,ESP-02:3:0")` (ESP, online, offline), sem limite de quantidade. Com mais de uma ESP, escolhe-se antes a ESP; a troca descarta a seleção anterior.
+
+Se um infiltrômetro deixar de estar disponível entre a consulta e o início, o servidor recusa e o aviso aparece ao lado do botão (**Não iniciado. Revise a seleção.**), sem abrir ensaio algum.
+
+### Coleta real (configuração manual)
+
+Enquanto a ESP real não informar presença (pendência do contrato de integração), a tela real mostra **Aguardando equipamento** e mantém o formulário anterior em **Configuração manual**:
+
+1. Escolha o **Gateway** (`ESP-01`), a **Quantidade de equipamentos** ou os IDs, e confira o **Nome do ensaio** (já preenchido).
+2. Clique em **Iniciar coleta**. Cada infiltrômetro ganha um ensaio vazio e o próprio CSV, vinculados à `ESP-01`, e o painel abre a tela da coleta.
 3. A ESP descobre o `ensaio_id` de cada infiltrômetro em `GET /api/gateways/ESP-01` e envia as leituras com o `infiltrometro_id` de quem mediu.
-4. Para terminar, clique em **Encerrar os N ensaios da ESP-01**, ou encerre um ensaio por vez na página dele.
+4. Para terminar, use **Encerrar coleta** na tela da coleta ou na lista **Coletas em andamento**, ou encerre um ensaio por vez na página dele.
 
 > Um infiltrômetro que já tem ensaio ativo não ganha outro, nem pelo painel nem pela API (resposta `409`, com o `ensaio_id` ativo na mensagem): a ESP não saberia em qual gravar. Encerre o anterior primeiro.
 >
-> **Campanha.** Os ensaios abertos juntos num gateway formam uma *campanha* (arquivo `dados/_campanha-<id>.json`, sem alterar os CSVs). Um gateway tem uma campanha ativa por vez e ela não mistura dados simulados e de equipamento (`409`). A campanha termina ao encerrar o último ensaio dela ou pelo botão **Encerrar os N ensaios**. Ensaios anteriores à campanha continuam no histórico, sem `campanha_id`. O CSV geral da campanha é baixado na visão geral.
+> **Campanha.** Os ensaios abertos juntos num gateway formam uma *campanha* (a “coleta” no painel; arquivo `dados/_campanha-<id>.json`, sem alterar os CSVs). Um gateway tem uma campanha ativa por vez e ela não mistura dados simulados e de equipamento (`409`). A campanha termina ao encerrar o último ensaio dela ou pelo botão **Encerrar coleta**, que só alcança aquela campanha. Ensaios anteriores à campanha continuam no histórico, sem `campanha_id`.
 
 ### Visão geral
 
-No topo do painel do ambiente, escolha a **campanha** (a ativa vem selecionada). A seção mostra uma linha por infiltrômetro (estado, tempo, pressões e número de medições), os gráficos de pressão do ar e da coluna d’água com todos sobrepostos, o ambiente e a campanha do arquivo ao lado do botão **Baixar CSV geral**. A visão atualiza sozinha, buscando só as leituras novas; se o servidor não responder, mostra o último estado recebido com um aviso.
+No painel de cada ambiente, escolha a **campanha** (a ativa vem selecionada) e use **Abrir a coleta** para a tela dela. A seção mostra uma linha por infiltrômetro (estado, tempo, pressões e número de medições) e os gráficos de pressão do ar e da coluna d’água, em kPa, com todos sobrepostos; cada infiltrômetro tem cor e traço próprios. A visão atualiza sozinha, buscando só as leituras novas; se o servidor não responder, mostra o último estado recebido com um aviso.
 
 ### Arquivos para análise
 
 | Arquivo | Onde baixar | Colunas |
 | :--- | :--- | :--- |
-| Individual (`<infiltrometro>_<ensaio>_simplificado.csv`) | **Baixar CSV** no histórico ou na página do infiltrômetro | `tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa` |
-| Geral (`campanha_<id>_geral.csv`) | **Baixar CSV geral** na visão geral | `infiltrometro_id;tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa` |
-| Bruto | **CSV bruto** | Todas as colunas gravadas, na ordem de chegada |
+| Bruto geral (`simulado_campanha_<id>_geral_bruto.csv` ou `real_…`) | **Baixar CSV bruto geral**, na tela da coleta | Todas as colunas gravadas, mais `campanha_id;gateway_id;origem` |
+| Geral (`campanha_<id>_geral.csv`) | **CSV geral simplificado** na tela da coleta, ou **Baixar CSV geral** na visão geral | `infiltrometro_id;tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa` |
+| Bruto individual (`<ensaio>.csv`) | **Baixar CSV bruto** na página do infiltrômetro ou na tela da coleta | Todas as colunas gravadas, na ordem de chegada |
+| Individual (`<infiltrometro>_<ensaio>_simplificado.csv`) | **Baixar CSV** no histórico ou **CSV simplificado** na página do infiltrômetro | `tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa` |
 
 Exemplo de CSV geral (dados simulados):
 
@@ -323,19 +335,18 @@ INF-01;1000;101.28;0.975
 INF-02;0;100.8;1.47
 ```
 
-Os três usam UTF-8 com BOM, `;`, ponto decimal e CRLF. Nos simplificados, as linhas são ordenadas por `tempo_ms` e `sequencia`; no geral, primeiro por infiltrômetro (ordem natural) e, se o mesmo instrumento tiver mais de um ensaio na campanha, ensaio a ensaio. `tempo_ms` é o relógio de cada equipamento, não um relógio comum.
+Todos usam UTF-8 com BOM, `;`, ponto decimal e CRLF. Nos simplificados, as linhas são ordenadas por `tempo_ms` e `sequencia`; nos gerais, primeiro por infiltrômetro (ordem natural) e, se o mesmo instrumento tiver mais de um ensaio na campanha, ensaio a ensaio. No bruto geral, dentro de cada ensaio vale a ordem de chegada, e cada linha é igual à do bruto individual (detalhes no [contrato de dados](docs/data_contract.md#6-exportações-adr-0005)). `tempo_ms` é o relógio de cada equipamento, não um relógio comum. Durante a coleta, os gerais saem como **parcial**: são uma foto do instante do pedido.
 
 ### Página de cada infiltrômetro
 
-A seção **Infiltrômetros** mostra primeiro o cartão do gateway e, abaixo, um cartão por unidade, com estado e ensaio ativo. Clique em um cartão para abrir `/painel/infiltrometros/<id>` (por exemplo, `http://127.0.0.1:5000/painel/infiltrometros/INF-02`). A página mostra só os dados daquele infiltrômetro:
+Na tela da coleta, toque no cartão de um infiltrômetro (ou abra `/painel/infiltrometros/<id>`). A página mostra só os dados dele:
 
-- seletor no topo, para trocar de unidade sem voltar ao início;
-- indicadores da última leitura (horário de recebimento, duas pressões, quantidade de medições);
-- lista de ensaios daquele infiltrômetro, para abrir um ensaio anterior;
-- gráficos de pressão do ar e pressão da coluna d’água ao longo do tempo;
-- tabela de medições do ensaio escolhido e botões **Baixar CSV** e **Baixar CSV bruto**.
+- no topo, o ensaio aberto (data, hora e início do `ensaio_id`), **Baixar CSV bruto**, **CSV simplificado** e **← Voltar à coleta**;
+- **Nesta coleta**, para passar aos outros infiltrômetros da mesma campanha;
+- indicadores da última leitura, a lista de ensaios do infiltrômetro (com data e hora) e os gráficos;
+- a tabela com as **50 medições mais recentes**, as mais novas primeiro; **Mostrar 50 anteriores** carrega o restante. O download sempre traz o ensaio inteiro.
 
-O botão **Modo escuro** lembra a escolha no navegador. Os dados estão identificados como simulados quando vêm do simulador.
+O botão de modo escuro (ícone de contraste) lembra a escolha no navegador. Os dados estão identificados como simulados quando vêm do simulador.
 
 ### Falhas e recuperação
 
@@ -377,11 +388,14 @@ Use o mesmo endereço e porta do painel, sem `/painel`. O simulador usa exatamen
 | `GET /api/ensaios/{ensaio_id}/medicoes` | Sem corpo | `200` com os metadados do ensaio e `medicoes`, com números já convertidos |
 | `GET /api/gateways` | Sem corpo | `200` com cada gateway: `online`, `ultima_leitura`, `segundos_desde`, `infiltrometros`, `infiltrometros_online`, `ensaios_ativos` e se há dados simulados |
 | `GET /api/gateways/{gateway_id}` | Sem corpo | `200` com o mesmo resumo; em `ensaios_ativos`, a ESP encontra o `ensaio_id` de cada infiltrômetro. `404` para gateway desconhecido e sem dados |
-| `POST /api/gateways/{gateway_id}/encerrar` | Sem corpo | `200` com a lista `encerrados`: encerra de uma vez os ensaios ativos da ESP |
+| `GET /api/gateways/{gateway_id}/disponibilidade` | `?origem=simulado` ou `equipamento` (padrão) | `200` com presença, ocupação e motivo de cada infiltrômetro da ESP. No real, `descoberta: false` e lista vazia até a ESP informar presença |
+| `POST /api/gateways/{gateway_id}/encerrar` | Sem corpo | `200` com a lista `encerrados`: encerra de uma vez os ensaios ativos da ESP (mantida para clientes antigos) |
 | `GET /api/ensaios/{ensaio_id}/csv` | `?formato=simplificado` (padrão) ou `bruto` | CSV individual; `400` para outro formato, `404` se não existe |
 | `GET /api/campanhas` | Sem corpo | `200` com as campanhas, da mais recente para a mais antiga |
 | `GET /api/{campanhas,infiltrometros,gateways}?origem=` | `simulado` ou `equipamento` (opcional) | Só os dados dessa origem; em `gateways`, também `estado_coleta`. Outro valor: `400` |
-| `GET /api/campanhas/{campanha_id}/csv` | Sem corpo | CSV geral da campanha; `404` se não existe |
+| `GET /api/campanhas/{campanha_id}` | Sem corpo | `200` com o resumo da coleta: participantes, estado de cada um e totais |
+| `POST /api/campanhas/{campanha_id}/encerrar` | Sem corpo | `200` com `encerrados` e `ja_encerrada`: encerra só aquela campanha e interrompe a simulação dela |
+| `GET /api/campanhas/{campanha_id}/csv` | `?formato=simplificado` (padrão) ou `bruto` | CSV geral da campanha; `400` para outro formato, `404` se não existe |
 | `GET /api/campanhas/{campanha_id}/medicoes` | Sem corpo | `200` com as medições de cada infiltrômetro da campanha |
 
 ### Formato da leitura
@@ -490,7 +504,7 @@ O Ruff não aponta ocorrências. A antiga B905 de `armazenamento.py` saiu junto 
 | [tests/integration/](tests/integration/) | N = 1, 2, 4, 5 e 12 por HTTP real com perda, reenvio e reinício; limite de corpo, cabeçalhos, outra origem, `--host`, Ctrl+C e páginas sem endereço externo |
 | [tests/infiltro/test_app_factory.py](tests/infiltro/test_app_factory.py) | `create_app` com armazenamento injetado e apps isolados, erro 500 em JSON na API e HTML nas páginas, fachada `app.py` e ausência de imports circulares |
 
-Último resultado da suíte completa no Linux (Python 3.12.3, 15/12/2026): **`341 passed`**, incluindo os testes de navegador, numa cópia limpa e com a rede isolada:
+Último resultado da suíte completa no Linux (Python 3.12.3, 15/12/2026, Plano C): **`389 passed`**, incluindo os testes de navegador, na pasta de trabalho e com a rede isolada (ver [relatório C10](docs/validation/C10_RELATORIO_FINAL.md)):
 
 ```bash
 unshare -rn sh -c 'ip link set lo up && .venv/bin/python -m pytest -q'
@@ -604,6 +618,9 @@ O painel implementa as seguintes proteções:
 | Mudanças do projeto não aparecem, ou o lançador avisa de “versão anterior” | Há um servidor antigo aberto na porta | Encerre-o (**Ctrl+C** na janela dele ou `fuser -k 5000/tcp`) e abra o painel de novo |
 | `--host inválido` | O IP não é deste computador | Use um dos IPs listados na mensagem |
 | `409` com `ensaio_requer_intervencao` | CSV alterado ou danificado fora do servidor | Pare o servidor, copie `dados/` e examine o arquivo indicado no log |
+| **Não iniciado. Revise a seleção.** | Um infiltrômetro marcado ficou ocupado ou offline depois da consulta | Toque em **Atualizar** e confira os cartões; nada foi aberto |
+| **⚠ Sem conexão com o servidor** na tela da coleta | Servidor parado ou rede caiu | A coleta não foi encerrada; os números mostrados são os últimos recebidos. Ao voltar a conexão, o aviso some |
+| **O CSV geral está bloqueado** | Um ensaio da coleta requer intervenção | Baixe os individuais dos demais e veja a linha [abaixo](#-diagnóstico-de-falhas-troubleshooting) sobre `ensaio_requer_intervencao` |
 | Leitura recusada com `409` | Vínculo inválido ou ensaio encerrado | Leia o campo `erro` da resposta e veja a tabela em [Reenvios, Duplicatas e Lacunas](#-reenvios-duplicatas-e-lacunas) |
 
 ---
@@ -617,11 +634,12 @@ Monólito modular Flask, organizado por funcionalidade: a fonte (ESP ou `MockGat
 | [Arquitetura](docs/architecture.md) | Estado implementado, módulos, fluxos e desvios em relação ao desenho |
 | [Contrato de dados](docs/data_contract.md) | Campos, validação, erros, arquivos e exportações |
 | [Contrato de integração](docs/integration_contract.md) | Proposta ESP principal ↔ notebook e pendências |
-| [Registros de decisão](docs/adr/README.md) | 14 ADRs, com a situação de implementação |
+| [Registros de decisão](docs/adr/README.md) | 16 ADRs, com a situação de implementação |
 | [Diagramas UML](docs/uml/README.md) | Casos de uso e sequência |
-| [Plano B](docs/PLANO_B_ESTABILIZACAO.md) | Plano vigente, B01–B08 |
+| [Plano C](docs/PLANO_C_FRONTEND.md) | Frontend de campo, C01–C10 ([registro](docs/validation/PLANO_C_EXECUCAO.md), [relatório final](docs/validation/C10_RELATORIO_FINAL.md)) |
+| [Plano B](docs/PLANO_B_ESTABILIZACAO.md) | Estabilização, B01–B08 |
 | [Plano de atividades](docs/PLANO_ATIVIDADES.md) | Plano A (histórico) e F01 |
-| [Validação](docs/validation/) | Relatórios por etapa (A01–A15, B01–B08) e evidências |
+| [Validação](docs/validation/) | Relatórios por etapa (A01–A15, B01–B08, C01–C10) e evidências |
 | [Changelog](CHANGELOG.md) | Mudanças visíveis |
 
 ---
@@ -635,6 +653,7 @@ Monólito modular Flask, organizado por funcionalidade: a fonte (ESP ou `MockGat
 - O servidor lê o CSV inteiro a cada consulta, mesmo enviando só o que é novo (ver [Desempenho Medido](#-desempenho-medido)).
 - Windows: os iniciadores foram mantidos, mas esta versão só foi testada em Linux.
 - Os ambientes real e simulado foram verificados só com dados simulados e sem a ESP.
+- A presença dos infiltrômetros (online, offline) só existe na simulação; no real, a ESP ainda não a informa e o início é pela configuração manual.
 - O contrato de integração é uma [proposta](docs/integration_contract.md), ainda não acordada com a equipe de hardware.
 
 ---
@@ -657,5 +676,6 @@ A alinhar com Anthony antes da fase com hardware:
 - Método do ensaio (anel simples ou duplo, carga constante ou variável, reposição de água), que define volume infiltrado e taxas.
 - Como a ESP recebe o `ensaio_id`, o ID definitivo dela (`ESP-01` é hipótese) e se ela própria pode abrir os ensaios (`POST /api/ensaios` com `gateway_id`, já aceito).
 - Rede Wi-Fi de campo criada pela ESP32, com API e painel hospedados no notebook Linux.
+- Como a ESP informará quais infiltrômetros estão ligados (presença e confirmação), para os cartões do ambiente real.
 
 A integração com a ESP32 só será declarada pronta depois de verificada no hardware real. O simulador continua disponível para testes.

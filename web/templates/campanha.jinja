@@ -1,0 +1,86 @@
+{% from "_ambiente.jinja" import cabecalho %}{% from "_visao.jinja" import visao_geral %}<!doctype html>
+<html lang="pt-BR" data-ambiente="{{ ambiente.key }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ campanha.name }} · {{ ambiente.label }}</title>
+  <script src="{{ url_for('static', filename='tema.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='painel.css') }}">
+  <script type="module" src="{{ url_for('static', filename='campanha.js') }}"></script>
+</head>
+<body>
+  {% set base = url_for('pages.painel', ambiente=ambiente.key if ambiente.origin else 'real') %}
+  {% set totais = resumo.totais %}
+  {% set participantes = resumo.participantes %}
+  {% set bloqueado = totais.com_falha|length > 0 %}
+  {% set bruto_geral = url_for('api.exportar_campanha', identificador=campanha.campaign_id, formato='bruto') %}
+  {{ cabecalho(ambiente, ambientes, [('Participantes', '#participantes'), ('Arquivos', '#downloads'), ('Leituras', '#visao-geral'), ('Histórico', base ~ '#historico')]) }}
+  <main id="principal" data-origem="{{ ambiente.origin or '' }}" data-campanha="{{ campanha.campaign_id }}" data-ativa="{{ 'sim' if campanha.active else '' }}">
+    <div class="hero compacto">
+      <div><p class="estado{% if not campanha.active %} desligado{% endif %}"><i></i><span id="estado-campanha">{{ ('Simulação em andamento' if ambiente.key == 'simulado' else 'Coleta em andamento') if campanha.active else 'Coleta encerrada' }}</span></p>
+      <h1>{{ campanha.name }}</h1>
+      <p class="sub">via <strong>{{ campanha.gateway_id or 'sem ESP' }}</strong> · {{ totais.participantes }} infiltrômetro{{ 's' if totais.participantes != 1 }} · iniciada em {{ campanha.created_at[8:10] }}/{{ campanha.created_at[5:7] }} às {{ campanha.created_at[11:16] }}</p>
+      <p class="cronometro" aria-label="Duração da coleta"><span id="cronometro" data-inicio="{{ campanha.created_at }}" data-agora="{{ resumo.agora }}" data-fim="{{ campanha.closed_at or '' }}">—</span></p>
+      {% if campanha.active %}
+      <p class="acao-topo"><button type="button" class="principal encerrar-campanha" data-campanha="{{ campanha.campaign_id }}" data-gateway="{{ campanha.gateway_id or '' }}" data-ensaios="{{ participantes|rejectattr('encerrado')|list|length }}" data-nome="{{ campanha.name }}" data-simulacao="{{ 'sim' if simulacao_rodando else '' }}">Encerrar coleta</button></p>
+      {% elif bloqueado %}
+      <p class="sub falha-topo">⚠ Consolidado bloqueado: {{ totais.com_falha|join(', ') }} requer intervenção. Os arquivos individuais íntegros continuam disponíveis.</p>
+      <p class="acao-topo"><a class="principal" href="#downloads">Ver arquivos individuais</a></p>
+      {% elif totais.medicoes %}
+      <p class="acao-topo"><a class="principal" id="baixar-bruto-geral" href="{{ bruto_geral }}">Baixar CSV bruto geral</a></p>
+      {% else %}
+      <p class="sub">Nenhuma leitura foi registrada nesta coleta, então não há arquivo para baixar.</p>
+      <p class="acao-topo"><a class="principal" href="{{ base }}#novo">Novo ensaio</a></p>
+      {% endif %}
+      </div>
+      <div class="corte" aria-hidden="true"><div class="solo"></div><div class="anel"></div><div class="regua"></div></div>
+    </div>
+    <p id="aviso-servidor" class="falha alerta-servidor" role="alert" hidden></p>
+    <p id="aviso" class="aviso-controle" role="status" aria-live="polite"></p>
+
+    <section class="indicadores quatro" aria-label="Resumo da coleta">
+      <div><span>Registros gravados</span><strong id="tot-medicoes">{{ totais.medicoes }}</strong></div>
+      <div><span>Comunicando</span><strong><span id="tot-comunicando">{{ totais.comunicando }}</span> <small>de {{ totais.participantes }}</small></strong></div>
+      <div><span>Última leitura</span><strong id="tot-ultima">{{ totais.ultima_leitura[11:19] if totais.ultima_leitura else '—' }}</strong></div>
+      <div><span>Situação</span><strong id="tot-situacao">{{ 'Ativa' if campanha.active else 'Encerrada' }}</strong></div>
+    </section>
+
+    <section id="participantes" class="cartao" aria-labelledby="titulo-participantes">
+      <h2 id="titulo-participantes">Infiltrômetros desta coleta</h2>
+      <ul class="unidades">
+        {% for p in participantes %}
+        <li><a class="unidade participante" data-id="{{ p.infiltrometro_id }}" data-ensaio="{{ p.ensaio_id }}" data-estado="{{ p.estado }}" href="{{ url_for('pages.painel_infiltrometro', infiltrometro=p.infiltrometro_id, ensaio=p.ensaio_id) }}">
+          <strong>{{ p.infiltrometro_id }}</strong>
+          <span class="situacao"><i aria-hidden="true"></i><span class="estado-participante">{{ p.estado }}</span></span>
+          <small class="detalhe-unidade"><span class="leituras">{{ p.medicoes }}</span> leitura{{ 's' if p.medicoes != 1 }}</small>
+        </a></li>
+        {% else %}<li>Nenhum ensaio nesta coleta.</li>{% endfor %}
+      </ul>
+    </section>
+
+    <section id="downloads" class="cartao" aria-labelledby="titulo-downloads">
+      <h2 id="titulo-downloads">Arquivos</h2>
+      {% if campanha.active %}<p class="ajuda">Coleta em andamento: cada arquivo é parcial, com o que foi gravado até o download.</p>{% endif %}
+      {% if not totais.medicoes %}<p>Sem leituras ainda: os arquivos teriam só o cabeçalho.</p>{% endif %}
+      <div class="acoes">
+        {% if bloqueado %}<p class="falha">O CSV geral está bloqueado enquanto {{ totais.com_falha|join(', ') }} exigir intervenção.</p>
+        {% else %}<a class="botao" id="baixar-bruto-geral-lista" href="{{ bruto_geral }}">Baixar CSV bruto geral{{ ' (parcial)' if campanha.active }}</a>
+        <a class="secundario" href="{{ url_for('api.exportar_campanha', identificador=campanha.campaign_id) }}">CSV geral simplificado</a>{% endif %}
+      </div>
+      <div class="rolagem"><table aria-label="Arquivos por infiltrômetro">
+        <thead><tr><th>Infiltrômetro</th><th>Ensaio</th><th>Leituras</th><th>Arquivos</th></tr></thead>
+        <tbody>{% for p in participantes %}<tr>
+          <td>{{ p.infiltrometro_id }}</td>
+          <td>{{ p.nome }}<small class="codigo-curto">{{ p.ensaio_id[:8] }}{% if p.criado_em %} · {{ p.criado_em[11:16] }}{% endif %}</small></td>
+          <td>{{ p.medicoes }}</td>
+          <td>{% if p.defeito %}<strong>⚠ Requer intervenção</strong>{% else %}<a href="{{ url_for('api.exportar_ensaio', identificador=p.ensaio_id, formato='bruto') }}">CSV bruto · {{ p.infiltrometro_id }}</a> · <a href="{{ url_for('api.exportar_ensaio', identificador=p.ensaio_id) }}">simplificado</a>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="acoes"><a class="secundario" href="{{ base }}#novo">Novo ensaio</a><a class="secundario" href="{{ base }}#historico">Histórico</a></div>
+    </section>
+
+    {{ visao_geral(ambiente, [], campanha.campaign_id) }}
+    {% include "_encerrar.jinja" %}
+  </main>
+</body>
+</html>

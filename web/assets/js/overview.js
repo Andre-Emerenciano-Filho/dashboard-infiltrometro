@@ -7,19 +7,19 @@ import { Series } from "./series.js";
 
 const INTERVALO_MS = 3000;
 
-function linkIndividual(id) {
+function linkIndividual(id, ensaio) {
   const a = document.createElement("a");
-  a.href = "/painel/infiltrometros/" + encodeURIComponent(id);
+  a.href = "/painel/infiltrometros/" + encodeURIComponent(id) + (ensaio ? `?ensaio=${ensaio}` : "");
   a.textContent = id;
   return a;
 }
 
-function marcador(indice, id) {
+function marcador(indice, id, ensaio) {
   const span = document.createElement("span");
   const cor = document.createElement("i");
   cor.className = "cor " + classeDeCor(indice);
   cor.setAttribute("aria-hidden", "true");
-  span.append(cor, " ", linkIndividual(id));
+  span.append(cor, " ", linkIndividual(id, ensaio));
   return span;
 }
 
@@ -50,7 +50,7 @@ function mostrarCampanha(dados, equipamentos, redesenhar) {
     const proprios = dados.ensaios.filter((e) => e.infiltrometro_id === id);
     const atual = proprios.find((e) => !e.encerrado) || proprios[proprios.length - 1];
     const ultima = atual.medicoes[atual.medicoes.length - 1];
-    return linhaDeTabela([marcador(indice, id), 
+    return linhaDeTabela([marcador(indice, id, atual.ensaio_id),
       proprios.some((e) => e.defeito) ? "⚠ Requer intervenção" : situacao(porId.get(id) || {}),
       medida(ultima?.tempo_ms), medida(ultima?.pressao_ar_kpa), medida(ultima?.pressao_coluna_agua_kpa),
       proprios.reduce((total, e) => total + e.medicoes.length, 0)]);
@@ -61,7 +61,8 @@ function mostrarCampanha(dados, equipamentos, redesenhar) {
     desenhar(document.querySelector("#visao-agua"), series.pressao_coluna_agua_kpa,
       "tempo (s) · pressão da coluna d’água (kPa)");
   }
-  document.querySelector("#visao-id").textContent = dados.campanha_id.slice(0, 8);
+  const rotulo = document.querySelector("#visao-id");
+  if (rotulo) rotulo.textContent = dados.campanha_id.slice(0, 8);
 }
 
 export function iniciarVisaoGeral() {
@@ -71,6 +72,8 @@ export function iniciarVisaoGeral() {
   const aviso = secao.querySelector("#visao-aviso");
   const conteudo = secao.querySelector("#visao-conteudo");
   const baixar = secao.querySelector("#visao-baixar");
+  const abrir = secao.querySelector("#visao-abrir");
+  const fixa = secao.dataset.campanha; // tela de uma coleta: sem escolha de campanha
   let automatico = true; // acompanha a campanha mais recente até o usuário escolher outra
   let pedidoAtual = 0;
   let series = new Series();
@@ -82,19 +85,25 @@ export function iniciarVisaoGeral() {
 
   async function atualizar() {
     const pedido = ++pedidoAtual;
-    const [{ campanhas }, { infiltrometros }, { gateways, estado_coleta: estado }] = await Promise.all(
-      ["/api/campanhas", "/api/infiltrometros", "/api/gateways"].map((rota) => pedir(comOrigem(rota, origem))));
-    document.querySelector("#estado-coleta").textContent = estado;
-    atualizarCartoes('#infiltrometros .unidade[data-id', infiltrometros, "infiltrometro_id");
-    atualizarCartoes('#infiltrometros .gateway[data-gateway', gateways, "gateway_id");
-    if (automatico && campanhas.length) seletor.dataset.escolhida = campanhas[0].campanha_id;
-    preencherCampanhas(seletor, campanhas);
-    conteudo.hidden = !campanhas.length;
-    if (!campanhas.length) {
-      aviso.textContent = vazio;
-      return;
+    let infiltrometros;
+    if (fixa) {
+      ({ infiltrometros } = await pedir(comOrigem("/api/infiltrometros", origem)));
+    } else {
+      const [{ campanhas }, unidades, { gateways, estado_coleta: estado }] = await Promise.all(
+        ["/api/campanhas", "/api/infiltrometros", "/api/gateways"].map((rota) => pedir(comOrigem(rota, origem))));
+      infiltrometros = unidades.infiltrometros;
+      document.querySelector("#estado-coleta").textContent = estado;
+      atualizarCartoes('#infiltrometros .unidade[data-id', infiltrometros, "infiltrometro_id");
+      atualizarCartoes('#infiltrometros .gateway[data-gateway', gateways, "gateway_id");
+      if (automatico && campanhas.length) seletor.dataset.escolhida = campanhas[0].campanha_id;
+      preencherCampanhas(seletor, campanhas);
+      conteudo.hidden = !campanhas.length;
+      if (!campanhas.length) {
+        aviso.textContent = vazio;
+        return;
+      }
     }
-    const id = seletor.value;
+    const id = fixa || seletor.value;
     if (mostrada !== id) {
       series = new Series();
       mostrada = id;
@@ -103,21 +112,22 @@ export function iniciarVisaoGeral() {
     let mudou = false;
     do { // recorte inicial e depois só o que chegou
       dados = await series.campanha(id);
-      if (pedido !== pedidoAtual || seletor.value !== id) { // resposta atrasada de outra seleção
+      if (pedido !== pedidoAtual || (!fixa && seletor.value !== id)) { // resposta atrasada de outra seleção
         mostrada = null;
         return;
       }
       mudou ||= dados.mudou;
     } while (dados.falta);
     mostrarCampanha(dados, infiltrometros, mudou);
-    baixar.href = `/api/campanhas/${id}/csv`;
+    if (baixar) baixar.href = `/api/campanhas/${id}/csv`;
+    if (abrir) abrir.href = `/painel/campanhas/${id}`;
     aviso.textContent = "";
   }
 
   const falhou = (erro) => {
     aviso.textContent = "⚠ Sem atualização. Mostrando o último estado recebido. (" + erro.message + ")";
   };
-  seletor.addEventListener("change", () => {
+  seletor?.addEventListener("change", () => {
     automatico = false;
     seletor.dataset.escolhida = seletor.value;
     atualizar().catch(falhou);

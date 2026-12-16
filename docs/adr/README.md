@@ -18,7 +18,9 @@ Formato: contexto, alternativas, decisão proposta, justificativa, consequência
 | [0012](0012-refatoracao-incremental.md) | Estratégia de refatoração incremental | Aprovada | A03–A15 |
 | [0013](0013-ambientes-real-e-simulado.md) | Ambientes real e simulado no mesmo frontend | Implementada | B02 |
 | [0014](0014-consulta-incremental.md) | Consulta incremental por ordem de chegada | Implementada | B03 |
+| [0015](0015-disponibilidade-e-selecao-explicita.md) | Disponibilidade por ESP e seleção explícita | Implementada | C03, C04 |
+| [0016](0016-encerramento-por-campanha-e-bruto-geral.md) | Encerramento preso à campanha e CSV bruto geral | Implementada | C05, C06 |
 
-Os ADRs 0013 e 0014 registram decisões do Plano B; aguardam aprovação do responsável.
+Os ADRs 0013 e 0014 registram decisões do Plano B, e os 0015 e 0016 do Plano C; aguardam aprovação do responsável.
 
 Referências comuns: [`../architecture.md`](../architecture.md), [`../validation/A01_RELATORIO_AUDITORIA.md`](../validation/A01_RELATORIO_AUDITORIA.md) (problemas P-xx, mapa R01–R20, sondagens Pxx).

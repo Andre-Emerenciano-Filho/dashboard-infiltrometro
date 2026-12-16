@@ -11,9 +11,14 @@ def test_simulacao_e_download(tmp_path, monkeypatch):
     for quantidade in (5, 10, 20):
         inicio = cliente.post("/painel/simular", data={"quantidade": quantidade})
         assert inicio.status_code == 303
+        # C04: o início leva à coleta iniciada, mesmo com um só infiltrômetro.
+        assert "/painel/campanhas/" in inicio.location
         pagina = cliente.get(inicio.location).text
-        assert "Simulação de teste" in pagina and "Dados simulados" in pagina and "INF-01" in pagina
-        arquivo = cliente.get(inicio.location + "/csv")
+        assert "Simulação de teste" in pagina and "SIMULADO" in pagina and "INF-01" in pagina
+        campanha = inicio.location.rsplit("/", 1)[1]
+        (ensaio,) = [e for e in app.dados.historico() if e["campanha_id"] == campanha]
+        assert "Dados simulados" in cliente.get(f"/painel/{ensaio['id']}").text
+        arquivo = cliente.get(f"/painel/{ensaio['id']}/csv")
         assert "attachment" in arquivo.headers["Content-Disposition"]
         linhas = list(csv.DictReader(arquivo.data.decode("utf-8-sig").splitlines(), delimiter=";"))
         assert len(linhas) == quantidade

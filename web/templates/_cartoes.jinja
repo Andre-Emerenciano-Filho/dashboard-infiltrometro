@@ -1,0 +1,23 @@
+{#- Cartões de seleção dos infiltrômetros da ESP escolhida (C03). selection.js refaz a lista ao trocar de ESP ou atualizar. -#}
+{% macro cartao(a) -%}
+<li><label class="escolha{% if not a.selecionavel %} bloqueado{% endif %}" data-id="{{ a.infiltrometro_id }}" data-presenca="{{ a.presenca }}">
+  <input type="checkbox" name="infiltrometro" value="{{ a.infiltrometro_id }}"{% if a.selecionavel %} checked{% else %} disabled{% endif %}>
+  <strong>{{ a.infiltrometro_id }}</strong>
+  <span class="motivo">{{ 'Disponível' if a.selecionavel else a.motivo }}</span>
+</label></li>
+{%- endmacro %}
+
+{% macro cartoes(novo) %}
+{% set disponiveis = novo.itens|selectattr('selecionavel')|list %}
+<div class="contagem-linha">
+  <p id="contagem" class="contagem" aria-live="polite">{% if novo.esp %}<strong>{{ disponiveis|length }}</strong> selecionado{{ 's' if disponiveis|length != 1 }} de {{ novo.itens|length }}{% else %}Escolha a ESP que vai repassar as leituras.{% endif %}</p>
+  <div class="acoes-selecao"{% if not novo.esp %} hidden{% endif %}>
+    <button type="button" class="secundario" id="sel-disponiveis">Selecionar disponíveis</button>
+    <button type="button" class="secundario" id="sel-limpar">Limpar</button>
+    <button type="button" class="secundario" id="sel-atualizar">Atualizar</button>
+  </div>
+</div>
+<ul class="cartoes-selecao" aria-label="Infiltrômetros da ESP escolhida">{% for a in novo.itens %}{{ cartao(a) }}{% endfor %}</ul>
+<p id="sem-disponiveis" class="falha"{% if not novo.esp or disponiveis %} hidden{% endif %}>Nenhum infiltrômetro disponível nesta ESP.</p>
+<p id="selecao-aviso" class="aviso-controle" role="status" aria-live="polite"></p>
+{% endmacro %}

@@ -1,12 +1,12 @@
 ' Diagrama de sequência — proj_infiltro
-' Status: implementado (Plano B, 15/12/2026), dados simulados.
+' Status: implementado (Plano C, 15/12/2026), dados simulados.
 ' Fontes: docs/architecture.md §6 e ADRs 0002–0010, 0013 e 0014.
 @startuml sequence
 skinparam shadowing false
 skinparam sequenceMessageAlign center
 autonumber
 
-title Sequência — campanha, ingestão e downloads (Plano B)
+title Sequência — campanha, ingestão e downloads (Plano C)
 
 actor "Operador" as Op
 participant "Dashboard\n(navegador)" as UI
@@ -22,8 +22,11 @@ end box
 database "dados/\n<infiltrometro>/<ensaio>.csv" as FS
 
 == Início da campanha ==
-Op -> UI : iniciar campanha (gateway, infiltrômetros)
-UI -> Routes : POST /painel/ensaios
+UI -> Routes : GET /api/gateways/<id>/disponibilidade
+Routes --> UI : presença, ocupação e motivo por infiltrômetro
+Op -> UI : marcar infiltrômetros e iniciar
+UI -> Routes : POST /painel/simular (selecao=cartoes) ou /painel/ensaios
+Routes -> Routes : revalidar disponibilidade (409 "Revise a seleção")
 Routes -> EM : start_sessions(device_ids, gateway_id)
 loop para cada infiltrômetro
   EM -> EM : validar ID e ensaio ativo único
@@ -35,7 +38,7 @@ loop para cada infiltrômetro
   end
 end
 EM --> Routes : campanha e ensaios ativos
-Routes --> UI : página da campanha
+Routes --> UI : 303 /painel/campanhas/<id> (tela da coleta)
 
 == Coleta (independe do navegador) ==
 GW -> Routes : GET /api/gateways/<id>
@@ -113,11 +116,17 @@ Exp --> Routes : tempo_ms;pressao_ar_kpa;pressao_coluna_agua_kpa
 Routes --> UI : arquivo <infiltrometro>_<ensaio>_simplificado.csv
 
 == Encerramento ==
-Op -> UI : encerrar os ensaios do gateway
-UI -> Routes : POST /api/gateways/<id>/encerrar
-Routes -> EM : close_gateway(gateway_id)
+Op -> UI : Encerrar coleta e confirmar no diálogo
+UI -> Routes : POST /api/campanhas/<id>/encerrar
+Routes -> GW : cancelar a simulação desta campanha (se houver)
+Routes -> EM : close_campaign(campanha_id)
 EM -> FS : marcar ensaios encerrados e campanha (escrita atômica)
-Routes --> UI : campanha encerrada
+Routes --> UI : encerrados (ou ja_encerrada)
+Op -> UI : Baixar CSV bruto geral
+UI -> Routes : GET /api/campanhas/<id>/csv?formato=bruto
+Routes -> Exp : general_raw(campanha)
+Exp --> Routes : linhas dos brutos individuais + campanha, gateway, origem
+Routes --> UI : arquivo <simulado|real>_campanha_<id>_geral_bruto.csv
 GW -> Routes : POST /api/medicoes (ensaio encerrado)
 Routes --> GW : 409 conflito
 @enduml

@@ -77,10 +77,8 @@ def test_painel_grava_um_csv_por_equipamento_escolhido(cliente, dados, quantidad
             leitura_simulada(infiltrometro, "", s, 0)["pressao_ar_kpa"] for s in range(1, 6)]
         meta = dados.consultar(arquivo.stem)
         assert meta["origem"] == "simulado" and f"{quantidade} equipamento" in meta["nome"]
-    if quantidade == 1:
-        assert "/painel/" in resposta.location and "Dados simulados" in cliente.get(resposta.location).text
-    else:
-        assert resposta.location.endswith("/painel/simulado#infiltrometros")
+    # C04: sempre a coleta efetivamente iniciada, com um ou N infiltrômetros.
+    assert "/painel/campanhas/" in resposta.location and "SIMULADO" in cliente.get(resposta.location).text
 
 
 @pytest.mark.parametrize("campos", [

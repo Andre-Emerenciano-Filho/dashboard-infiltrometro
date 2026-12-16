@@ -19,12 +19,21 @@
     <div class="hero">
       <div><p class="estado{% if not unidade.online %} desligado{% endif %}" id="estado-unidade"><i></i><span>{{ 'Online' if unidade.online else ('Offline' if unidade.ultima_leitura else 'Sem leituras') }}</span></p>
       <h1>{{ unidade.infiltrometro_id }}</h1>
-      <p class="sub">{% if ensaio %}Ensaio: <strong>{{ ensaio.nome }}</strong> · {{ 'encerrado' if ensaio.encerrado else 'ativo' }}{% else %}{{ 'Simulação parada' if ambiente.key == 'simulado' else 'Aguardando equipamento' }}: nenhum ensaio registrado para este infiltrômetro{% endif %}</p>
+      <p class="sub">{% if ensaio %}Ensaio: <strong>{{ ensaio.nome }}</strong> · {{ 'encerrado' if ensaio.encerrado else 'ativo' }}{% if ensaio.criado_em %} · iniciado em {{ ensaio.criado_em[8:10] }}/{{ ensaio.criado_em[5:7] }} às {{ ensaio.criado_em[11:16] }}{% endif %} · <code class="contexto-ensaio">{{ ensaio.id[:8] }}</code>{% else %}{{ 'Simulação parada' if ambiente.key == 'simulado' else 'Aguardando equipamento' }}: nenhum ensaio registrado para este infiltrômetro{% endif %}</p>
       {% if (ensaio and ensaio.gateway_id) or unidade.gateway_id %}<p class="sub">Leituras repassadas pela ESP <strong>{{ ensaio.gateway_id if ensaio and ensaio.gateway_id else unidade.gateway_id }}</strong></p>{% endif %}
-      {% if ensaio and ensaio.origem != 'equipamento' %}<p class="sub">{{ selo_origem(ensaio.origem, 'Dados simulados') }}</p>{% endif %}</div>
+      {% if ensaio and ensaio.origem != 'equipamento' %}<p class="sub">{{ selo_origem(ensaio.origem, 'Dados simulados') }}</p>{% endif %}
+      {% if ensaio and linhas %}<p class="acao-topo"><a class="principal" id="baixar-bruto" href="{{ url_for('api.exportar_ensaio', identificador=ensaio.id, formato='bruto') }}">Baixar CSV bruto · {{ unidade.infiltrometro_id }}</a>
+        <a class="secundario-topo" href="{{ url_for('api.exportar_ensaio', identificador=ensaio.id) }}">CSV simplificado</a></p>{% endif %}
+      {% if ensaio and ensaio.campanha_id %}<p class="sub"><a href="{{ url_for('pages.painel_campanha', identificador=ensaio.campanha_id) }}">← Voltar à coleta</a></p>{% endif %}</div>
       <div class="corte" aria-hidden="true"><div class="solo"></div><div class="anel"></div><div class="regua"></div></div>
     </div>
 
+    {% if colegas|length > 1 %}
+    <nav class="cartao colegas" aria-label="Outros infiltrômetros desta coleta">
+      <h2>Nesta coleta</h2>
+      <ul>{% for c in colegas %}<li><a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=c.infiltrometro_id, ensaio=c.id) }}"{% if c.id == ensaio.id %} aria-current="page"{% endif %}>{{ c.infiltrometro_id }}</a></li>{% endfor %}</ul>
+    </nav>
+    {% endif %}
     <section class="cartao seletor" aria-label="Escolher infiltrômetro">
       <h2>Escolher infiltrômetro</h2>
       {% with atual=unidade.infiltrometro_id %}{% include "_unidades.jinja" %}{% endwith %}
@@ -44,7 +53,7 @@
           {% for item in unidade.lista_ensaios %}
           <li{% if ensaio and item.id == ensaio.id %} class="selecionado"{% endif %}>
             <a href="{{ url_for('pages.painel_infiltrometro', infiltrometro=unidade.infiltrometro_id, ensaio=item.id) }}"{% if ensaio and item.id == ensaio.id %} aria-current="true"{% endif %}>{{ item.nome }}</a>
-            <small class="codigo-curto">{{ item.id[:8] }} · {{ 'Encerrado' if item.encerrado else 'Ativo' }} · {{ item.quantidade }} leitura{{ 's' if item.quantidade != 1 }}{% if item.origem == 'simulado' %} · simulado{% elif item.origem != 'equipamento' %} · Origem não identificada{% endif %}</small>
+            <small class="codigo-curto">{{ item.id[:8] }}{% if item.criado_em %} · {{ item.criado_em[8:10] }}/{{ item.criado_em[5:7] }} {{ item.criado_em[11:16] }}{% endif %} · {{ 'Encerrado' if item.encerrado else 'Ativo' }} · {{ item.quantidade }} leitura{{ 's' if item.quantidade != 1 }}{% if item.origem == 'simulado' %} · simulado{% elif item.origem != 'equipamento' %} · Origem não identificada{% endif %}</small>
           </li>
           {% endfor %}
         </ul>
@@ -70,9 +79,11 @@
 
     {% if ensaio %}
     <section id="registros" class="cartao tabela"><h2>Medições de {{ unidade.infiltrometro_id }} · {{ ensaio.nome }}</h2>
-      <div class="rolagem"><table aria-label="Medições em ordem de gravação"><thead><tr><th>Sequência</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Recebido em</th>{% if legado %}<th>Nível (mm, legado)</th>{% endif %}</tr></thead>
-      <tbody id="corpo-medicoes">{% for linha in linhas %}<tr><td>{{ linha.sequencia }}</td><td>{{ linha.tempo_ms|medida }}</td><td>{{ linha.pressao_ar_kpa|medida }}</td><td>{{ linha.pressao_coluna_agua_kpa|medida }}</td><td>{{ linha.recebido_em or '—' }}</td>{% if legado %}<td>{{ linha.nivel_mm|medida }}</td>{% endif %}</tr>
+      <div class="rolagem"><table aria-label="Medições, das mais recentes para as mais antigas"><thead><tr><th>Sequência</th><th>Tempo (ms)</th><th>Pressão do ar (kPa)</th><th>Pressão da coluna d’água (kPa)</th><th>Recebido em</th>{% if legado %}<th>Nível (mm, legado)</th>{% endif %}</tr></thead>
+      <tbody id="corpo-medicoes" data-mostradas="{{ [linhas|length, linhas_iniciais]|min }}">{% for linha in (linhas[-linhas_iniciais:]|reverse) %}<tr><td>{{ linha.sequencia }}</td><td>{{ linha.tempo_ms|medida }}</td><td>{{ linha.pressao_ar_kpa|medida }}</td><td>{{ linha.pressao_coluna_agua_kpa|medida }}</td><td>{{ linha.recebido_em or '—' }}</td>{% if legado %}<td>{{ linha.nivel_mm|medida }}</td>{% endif %}</tr>
       {% else %}<tr><td class="vazio" colspan="{{ 6 if legado else 5 }}">{{ 'Aguardando a primeira medição.' if not ensaio.encerrado else 'Nenhuma medição registrada.' }}</td></tr>{% endfor %}</tbody></table></div>
+      <p class="ajuda" id="contagem-medicoes" aria-live="polite">{% if linhas %}Mais recentes primeiro: {{ [linhas|length, linhas_iniciais]|min }} de {{ linhas|length }} medições.{% endif %}</p>
+      <button type="button" class="secundario" id="mais-medicoes"{% if linhas|length <= linhas_iniciais %} hidden{% endif %}>Mostrar 50 anteriores</button>
     </section>
     {% endif %}
   </main>

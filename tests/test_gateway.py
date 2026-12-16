@@ -93,15 +93,15 @@ def test_simulacao_usa_uma_esp_e_mantem_dados_separados(cliente, dados, quantida
 
 def test_controle_de_ensaios_com_quantidade_e_gateway(cliente, dados):
     pagina = cliente.get("/painel").text
-    assert "Controle de ensaios" in pagina
-    controle = pagina.split('id="controle"', 1)[1]
+    assert "Coletas em andamento" in pagina
+    controle = pagina.split('id="config"', 1)[1]  # configuração manual (C03)
     seletor = controle.split('name="equipamentos"', 1)[1].split("</select>", 1)[0]
     valores = [int(t.split('"', 1)[0]) for t in seletor.split('<option value="')[1:]]
     assert valores == list(range(1, len(INFILTROMETROS) + 1))
     assert f'<option value="{ESP}">' in controle.split('name="gateway"', 1)[1]
 
     resposta = cliente.post("/painel/ensaios", data={"gateway": ESP, "equipamentos": "2", "nome": "Parcela A"})
-    assert resposta.status_code == 303 and resposta.location.endswith("/painel#controle")
+    assert resposta.status_code == 303 and "/painel/campanhas/" in resposta.location
     esp = cliente.get(f"/api/gateways/{ESP}").json
     ativos = {a["infiltrometro_id"]: a["ensaio_id"] for a in esp["ensaios_ativos"]}
     assert list(ativos) == ["INF-01", "INF-02"] and not esp["online"]
@@ -109,7 +109,8 @@ def test_controle_de_ensaios_com_quantidade_e_gateway(cliente, dados):
         meta = dados.consultar(ensaio)
         assert meta["origem"] == "equipamento" and meta["nome"] == "Parcela A" and meta["linhas"] == []
     assert not (dados.pasta / "INF-03").exists()
-    assert "Ensaios ativos via ESP-01" in cliente.get("/painel").text
+    lista = cliente.get("/painel").text
+    assert "Parcela A</strong></a> <small class=\"codigo-curto\">via ESP-01 · 2 ensaios ativos" in lista
 
     # Um infiltrômetro com ensaio ativo não ganha outro: a ESP não saberia qual usar.
     repetido = cliente.post("/painel/ensaios", data={"gateway": ESP, "equipamentos": "3", "nome": "B"})
@@ -133,9 +134,9 @@ def test_controle_de_ensaios_com_quantidade_e_gateway(cliente, dados):
 
 def test_controle_com_um_equipamento_abre_o_ensaio(cliente, dados):
     resposta = cliente.post("/painel/ensaios", data={"equipamentos": "1", "nome": "Só um"})
-    assert resposta.status_code == 303 and "/painel/" in resposta.location
+    assert resposta.status_code == 303 and "/painel/campanhas/" in resposta.location
     pagina = cliente.get(resposta.location).text
-    assert "INF-01</strong></a> via <strong>ESP-01" in pagina
+    assert "via <strong>ESP-01</strong> · 1 infiltrômetro" in pagina and 'data-id="INF-01"' in pagina
 
 
 @pytest.mark.parametrize("campos", [

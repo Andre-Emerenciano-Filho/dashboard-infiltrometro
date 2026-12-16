@@ -85,15 +85,21 @@ class MockGateway:
         self._max_attempts = max_attempts
         self._retry_delay = retry_delay_s
 
-    def run(self, count: int, name: str | None = None, stop: threading.Event | None = None) -> GatewayRunResult:
+    def run(self, count: int, name: str | None = None, stop: threading.Event | None = None,
+            sessions: Mapping[str, str] | None = None) -> GatewayRunResult:
         """Abre os ensaios, envia ``count`` rodadas e encerra os ensaios.
 
         Se ``stop`` for sinalizado, para entre rodadas e encerra os ensaios abertos. Para que o
         cancelamento interrompa a pausa, passe ``sleep=stop.wait`` ao construir o gateway.
+        Com ``sessions`` (ensaios já abertos pelo painel, como no campo), só envia e encerra.
         """
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             raise ValueError("A quantidade de leituras deve ser um inteiro positivo.")
-        sessions = self._open_sessions(name)
+        if sessions is None:
+            sessions = self._open_sessions(name)
+        elif set(sessions) != set(self.device_ids):
+            raise ValueError("Informe um ensaio aberto para cada infiltrômetro do gateway.")
+        sessions = dict(sessions)
         results = {d: Counter() for d in self.device_ids}
         cancelled = False
         pendentes: list[dict[str, Any]] = []
