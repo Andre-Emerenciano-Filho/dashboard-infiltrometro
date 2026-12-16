@@ -7,7 +7,7 @@ from pathlib import Path
 from armazenamento import EnsaiosCSV
 from infiltro.main import create_app
 
-DOCUMENTO = Path(__file__).resolve().parents[2] / "docs" / "integration_contract.md"
+DOCUMENTO = Path(__file__).resolve().parents[2] / "docs" / "integracao" / "integration_contract.md"
 
 
 def test_exemplos_do_contrato_de_integracao(tmp_path):

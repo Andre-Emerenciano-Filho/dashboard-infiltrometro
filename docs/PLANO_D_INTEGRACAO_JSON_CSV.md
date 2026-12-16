@@ -21,7 +21,7 @@ O trabalho inclui código, testes, documentação e evidências locais. A integr
 - Usar Linux, ambiente virtual do projeto, dependências existentes e diretórios temporários isolados para dados e falhas simuladas. Não criar banco, API paralela ou dependência externa obrigatória.
 - Corrigir comportamento compartilhado na origem e testar seus consumidores. Manter validação, distribuição, ciclo de ensaio, armazenamento, exportação e apresentação em seus módulos. Evitar duplicar regras em JavaScript.
 - Executar testes por impacto em cada etapa. Reservar suíte completa para D10, salvo risco estrutural ou regressão incerta. Ao reproduzir um defeito, adicionar teste de regressão, corrigir e verificar.
-- Manter um único registro em `docs/validation/RELATORIO_PLANO_D.md`, atualizado por etapa. Registrar status, evidências, comandos, resultados, correções e pendências. Marcar concluído somente após cumprir o aceite. Usar “parcial” ou “bloqueado” quando faltar evidência.
+- Manter um único registro em `docs/validation/plano-d/RELATORIO_PLANO_D.md`, atualizado por etapa. Registrar status, evidências, comandos, resultados, correções e pendências. Marcar concluído somente após cumprir o aceite. Usar “parcial” ou “bloqueado” quando faltar evidência.
 
 ## Quadro de execução
 
@@ -38,7 +38,7 @@ O trabalho inclui código, testes, documentação e evidências locais. A integr
 | D09 | Guia de integração e documentação | D02–D08 | Concluída (16/12/2026) |
 | D10 | Verificação e relatório final | D01–D09 | Concluída (16/12/2026) |
 
-Evidências: [relatório do Plano D](validation/RELATORIO_PLANO_D.md).
+Evidências: [relatório do Plano D](validation/plano-d/RELATORIO_PLANO_D.md).
 
 ## D01 — Identificar o que já funciona
 
@@ -166,11 +166,11 @@ Matriz curta sugerida para padronizar a execução. Não representa a frequênci
 
 ## D09 — Entregar o guia à equipe de hardware
 
-Criar `docs/GUIA_INTEGRACAO_ESP32.md` em português. Incluir rede criada pela ESP, descoberta do IP e porta do notebook, abertura da campanha, consulta dos IDs ativos, envio JSON, respostas, reenvio, fila, reinício e encerramento. Explicar as diferenças entre os enlaces LoRa e Wi-Fi e separar decisões vigentes de hipóteses físicas.
+Criar `docs/integracao/GUIA_INTEGRACAO_ESP32.md` em português. Incluir rede criada pela ESP, descoberta do IP e porta do notebook, abertura da campanha, consulta dos IDs ativos, envio JSON, respostas, reenvio, fila, reinício e encerramento. Explicar as diferenças entre os enlaces LoRa e Wi-Fi e separar decisões vigentes de hipóteses físicas.
 
 Incluir exemplos de curl executáveis no ambiente simulado, com IDs obtidos dinamicamente, casos de sucesso, duplicata e conflito, mapeamento JSON → CSV, dicionário de dados e instruções para conferir o resultado. Verificar os exemplos em uma instalação local de teste.
 
-Atualizar README, `docs/data_contract.md`, `docs/integration_contract.md` e CHANGELOG nas seções afetadas. Revisar ADRs e UML quando o comportamento ou arquitetura mudar, mantendo fontes, SVG e PNG sincronizados. Registrar limitações de forma adequada à futura documentação científica.
+Atualizar README, `docs/data_contract.md`, `docs/integracao/integration_contract.md` e CHANGELOG nas seções afetadas. Revisar ADRs e UML quando o comportamento ou arquitetura mudar, mantendo fontes, SVG e PNG sincronizados. Registrar limitações de forma adequada à futura documentação científica.
 
 **Aceite** — Um desenvolvedor consegue reproduzir o ciclo de integração pelo guia, sem consultar o código interno e sem acesso ao hardware.
 
@@ -178,7 +178,7 @@ Atualizar README, `docs/data_contract.md`, `docs/integration_contract.md` e CHAN
 
 - Rodar a suíte completa no ambiente do projeto, incluindo testes de navegador, e Ruff. Conferir que a execução offline mantém comunicação local e não exige serviços externos. Revisar diferenças e arquivos novos.
 - Corrigir regressões sob o escopo, repetir verificações afetadas e garantir que o resultado final corresponda à versão entregue. Não desativar testes para obter aprovação.
-- Finalizar `docs/validation/RELATORIO_PLANO_D.md` com ambiente, data, commit-base, mudanças locais, reaproveitamento, falhas e causas, comandos, resultados, medições, evidências da reconciliação, testes pulados, riscos e próximos passos.
+- Finalizar `docs/validation/plano-d/RELATORIO_PLANO_D.md` com ambiente, data, commit-base, mudanças locais, reaproveitamento, falhas e causas, comandos, resultados, medições, evidências da reconciliação, testes pulados, riscos e próximos passos.
 - Distinguir validação simulada, prontidão para bancada e prontidão para campo. Registrar separadamente B06, B07 e F01. Não atribuir validação experimental aos dados simulados.
 
 **Critério de conclusão** — D01 a D10 com evidência de aceite, suíte e Ruff aprovados, guia verificado e integridade demonstrada. Se algum critério ficar pendente, registrar resultado parcial com motivo e impacto. Entregar o restante na mesma execução.

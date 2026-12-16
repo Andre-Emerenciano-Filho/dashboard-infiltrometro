@@ -9,7 +9,7 @@
 | Autorização | Responsável, 15/12/2026: "início exclusivo da atividade A01". A refatoração só começa depois da revisão deste relatório |
 | Restrições cumpridas | Nenhum arquivo de código, teste, dependência ou diagrama UML foi alterado. Não houve hardware real, commit nem push. A A02 não foi iniciada |
 
-> **Nome do entregável:** o plano previa `docs/validation/baseline.md`. O responsável determinou `docs/validation/A01_RELATORIO_AUDITORIA.md`, e pela hierarquia acordada prevalece a decisão do responsável. Este arquivo cumpre os dois papéis (diagnóstico e mapa de regressão).
+> **Nome do entregável:** o plano previa `docs/validation/baseline.md`. O responsável determinou `docs/validation/plano-a/A01_RELATORIO_AUDITORIA.md`, e pela hierarquia acordada prevalece a decisão do responsável. Este arquivo cumpre os dois papéis (diagnóstico e mapa de regressão).
 
 ---
 
@@ -50,7 +50,7 @@ Esta é uma auditoria de software com dados simulados. Ela não avalia mediçõe
 A sondagem foi executada com:
 
 ```bash
-TMPDIR=<pasta temporária> .venv/bin/python -I docs/validation/evidencias_A01/sondagem_funcional.py "$PWD"
+TMPDIR=<pasta temporária> .venv/bin/python -I docs/validation/plano-a/evidencias_A01/sondagem_funcional.py "$PWD"
 ```
 
 Ela aponta o armazenamento para diretórios temporários. Antes e depois de todas as execuções, `ls dados` confirmou que a pasta de dados real não existe e não foi criada.

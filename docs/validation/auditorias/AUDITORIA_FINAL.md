@@ -7,7 +7,7 @@ Base `fb88f60`, branch `main`. Somente dados simulados. Linux 7.0, Python 3.12.3
 | Rodada | Relatório |
 |---|---|
 | Auditoria pós-Plano C (13 correções) e manutenção corretiva (9 pendências) | [AUDITORIA_POS_PLANO_C.md](AUDITORIA_POS_PLANO_C.md) |
-| Plano D, D01–D10 (JSON → CSV, emulador da ESP, guia) | [RELATORIO_PLANO_D.md](RELATORIO_PLANO_D.md) |
+| Plano D, D01–D10 (JSON → CSV, emulador da ESP, guia) | [RELATORIO_PLANO_D.md](../plano-d/RELATORIO_PLANO_D.md) |
 | Esta auditoria geral e a organização dos arquivos | este documento |
 
 ## Verificações
@@ -25,8 +25,8 @@ Base `fb88f60`, branch `main`. Somente dados simulados. Linux 7.0, Python 3.12.3
 ## Organização
 
 - README: trechos desatualizados corrigidos (seleção por cartões, contagem de testes, modo ESP, documentos, limitações); parágrafo fora do lugar movido para **Uso do painel**.
-- O histórico metodológico saiu do README para [REGISTRO_METODOLOGICO.md](REGISTRO_METODOLOGICO.md).
-- Novo índice [docs/README.md](../README.md); `Plano_Infiltrometros.xlsx` movida para `docs/`.
+- O histórico metodológico saiu do README para [REGISTRO_METODOLOGICO.md](../plano-a/REGISTRO_METODOLOGICO.md).
+- Novo índice [docs/README.md](../../README.md); `Plano_Infiltrometros.xlsx` movida para `docs/`.
 - Código e caminhos citados pelo `CLAUDE.md` não foram movidos.
 
 ## Achados desta auditoria
@@ -40,4 +40,4 @@ Base `fb88f60`, branch `main`. Somente dados simulados. Linux 7.0, Python 3.12.3
 
 ## Pendências e prontidão
 
-As do [relatório do Plano D](RELATORIO_PLANO_D.md#pendências). **B06** não executado, **B07** parcial, **F01** não iniciado. Pronto para bancada pelo lado do servidor depois das definições de hardware; **não** pronto para campo.
+As do [relatório do Plano D](../plano-d/RELATORIO_PLANO_D.md#pendências). **B06** não executado, **B07** parcial, **F01** não iniciado. Pronto para bancada pelo lado do servidor depois das definições de hardware; **não** pronto para campo.

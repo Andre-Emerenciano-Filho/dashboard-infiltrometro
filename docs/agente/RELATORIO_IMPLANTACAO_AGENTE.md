@@ -82,7 +82,7 @@ O `python -m` inclui o diretório atual no `sys.path`, e o executável `pytest` 
 
 **Conclusão:** o `SKILL.md` com o `builder-check-prompt.md` basta para o modo texto, que é o principal. O companion é opcional por definição da própria skill ("Offer it just-in-time… If they decline, stay in text"). A revisão do documento de design ("builder check") usa um subagente. Sem autorização para subagentes, a própria sessão faz essa leitura, como o `SKILL.md` prevê ("Without a subagent tool, read the document as that builder yourself").
 
-**Disponibilidade:** confirmada. A skill aparece na lista de skills da sessão depois da cópia. O registro está em `docs/skills-lock.md`, e a skill foi incluída na tabela de fontes de `docs/SETUP_SKILLS.md`.
+**Disponibilidade:** confirmada. A skill aparece na lista de skills da sessão depois da cópia. O registro está em `docs/agente/skills-lock.md`, e a skill foi incluída na tabela de fontes de `docs/SETUP_SKILLS.md`.
 
 ## 4. Disponibilidade das dez skills
 
@@ -110,7 +110,7 @@ As instruções do ambiente e os mecanismos de segurança do Claude Code vêm an
 1. Decisões explícitas e atualizadas do responsável pelo projeto.
 2. `CLAUDE.md`.
 3. `docs/PLANO_ATIVIDADES.md`.
-4. `docs/MODELOS_PROMPTS.md`.
+4. `docs/agente/MODELOS_PROMPTS.md`.
 5. Documentação técnica e diagramas UML.
 6. Recomendações metodológicas das skills externas.
 
@@ -191,10 +191,10 @@ docs: adiciona configuração do agente, plano, skills e UML conceitual
 |---|---|
 | `.gitignore` | Três exclusões acrescentadas (§6) |
 | `.claude/skills/*` | Nove skills externas copiadas, sem modificação, mais as licenças |
-| `docs/skills-lock.md` | Novo: origem, commit e limitações das skills |
+| `docs/agente/skills-lock.md` | Novo: origem, commit e limitações das skills |
 | `docs/SETUP_SKILLS.md` | `brainstorming` incluída na tabela de fontes |
 | `docs/PLANO_ATIVIDADES.md` | A02: item e critério de aceite das fontes `.puml` |
-| `docs/RELATORIO_IMPLANTACAO_AGENTE.md` | Este relatório |
+| `docs/agente/RELATORIO_IMPLANTACAO_AGENTE.md` | Este relatório |
 | `.venv/` | Criado (não versionado) |
 
 Nenhum arquivo `.py`, nenhum arquivo em `web/`, `tests/`, `windows/` e nenhum script de lançamento foi alterado (`git diff --stat` mostra só o `.gitignore`).

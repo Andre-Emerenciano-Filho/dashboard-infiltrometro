@@ -6,7 +6,7 @@ Repositório: https://github.com/Andre-Emerenciano-Filho/dashboard-infiltrometro
 
 ## Como utilizar
 
-Salve este arquivo em `docs/MODELOS_PROMPTS.md`. Abra o Claude Code na raiz do repositório. Copie somente o prompt correspondente à atividade que deseja executar. Cada bloco é autossuficiente como instrução de trabalho, mas pressupõe acesso ao `CLAUDE.md`, ao plano e ao código local. A numeração e as dependências seguem o plano original; não há divisão por dias. A05 e A06 podem avançar independentemente após A04; A12 e A13 após A11. Não inicie F01 sem autorização expressa.
+Salve este arquivo em `docs/agente/MODELOS_PROMPTS.md`. Abra o Claude Code na raiz do repositório. Copie somente o prompt correspondente à atividade que deseja executar. Cada bloco é autossuficiente como instrução de trabalho, mas pressupõe acesso ao `CLAUDE.md`, ao plano e ao código local. A numeração e as dependências seguem o plano original; não há divisão por dias. A05 e A06 podem avançar independentemente após A04; A12 e A13 após A11. Não inicie F01 sem autorização expressa.
 
 Os prompts não substituem os requisitos e critérios de aceite dos documentos originais. O plano é a referência de acompanhamento; este arquivo é um roteiro operacional. Se houver alteração aprovada no plano, revise também os prompts correspondentes.
 

@@ -88,7 +88,7 @@ Os corpos de `404` e `409` ganharam o campo `codigo` (`inexistente`, `conflito`,
 
 Um corpo que não se deixa ler como JSON (sintaxe, vazio, `null` ou aninhamento excessivo) recebe `400` com “O corpo não é um JSON válido; envie um objeto.” (Plano D). Antes, o aninhamento excessivo respondia `500`.
 
-Perfil recomendado para novos emissores: os sete campos mais `gateway_id`, sem `nivel_mm`; `sequencia` e `tempo_ms` em 32 bits sem sinal. O servidor não impõe limite superior (ver o relatório do Plano D, P1). Detalhes para o firmware: [guia da ESP32](GUIA_INTEGRACAO_ESP32.md).
+Perfil recomendado para novos emissores: os sete campos mais `gateway_id`, sem `nivel_mm`; `sequencia` e `tempo_ms` em 32 bits sem sinal. O servidor não impõe limite superior (ver o relatório do Plano D, P1). Detalhes para o firmware: [guia da ESP32](integracao/GUIA_INTEGRACAO_ESP32.md).
 
 As mensagens de `400` do v0 foram preservadas, por exemplo `"tempo_ms deve ser um inteiro não negativo."`. Quando há mais de um erro no payload, a verificação segue esta ordem e a resposta informa o primeiro encontrado:
 

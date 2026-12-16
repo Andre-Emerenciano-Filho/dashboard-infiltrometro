@@ -33,7 +33,7 @@ Relatório único e incremental. Dados exclusivamente simulados.
 | D06 | Concluída | `test_d06_coleta_continua_com_o_navegador_fechado` e os testes de navegador anteriores, sem rede externa |
 | D07 | Concluída | `simulador.py --emular-esp`; `test_esp_emulator.py` (cada falha isolada e todas juntas) |
 | D08 | Concluída | `tools/plano_d_matrix.py`; resultado em [matriz.json](evidencias_D/matriz.json) |
-| D09 | Concluída | [Guia da ESP32](../GUIA_INTEGRACAO_ESP32.md); exemplos curl e os dois comandos do simulador executados num servidor temporário (201, 200, 409 e quatro CSVs) |
+| D09 | Concluída | [Guia da ESP32](../../integracao/GUIA_INTEGRACAO_ESP32.md); exemplos curl e os dois comandos do simulador executados num servidor temporário (201, 200, 409 e quatro CSVs) |
 | D10 | Concluída | `ruff check .` sem apontamentos; suíte completa sem rede: **468 passed** em 170 s |
 
 ## Reaproveitado
@@ -75,7 +75,7 @@ Limitações: intervalo zero (exceto o reinício, 0,2 s), então a taxa não é 
 ```bash
 .venv/bin/ruff check .
 unshare -rn sh -c 'ip link set lo up && .venv/bin/python -m pytest -q -p no:cacheprovider -rfE'
-.venv/bin/python tools/plano_d_matrix.py --out docs/validation/evidencias_D/matriz.json
+.venv/bin/python tools/plano_d_matrix.py --out docs/validation/plano-d/evidencias_D/matriz.json
 ```
 
 Testes pulados: nenhum na suíte.

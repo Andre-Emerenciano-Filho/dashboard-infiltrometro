@@ -41,7 +41,7 @@ A skill `caveman` não foi usada nos documentos. O `CLAUDE.md` prevaleceu sobre 
 | `docs/uml/use_case.svg/png` e `sequence.svg/png` | Substituídos | Renderizados a partir das fontes `.puml` com o PlantUML local (seção 5) |
 | `docs/uml/README.md` | Atualizado | Índice com fontes, comandos de renderização e conteúdo de cada diagrama |
 | `README.md` | Atualizado (aditivo, 28 linhas) | Seção "Arquitetura Proposta (em avaliação)" com aviso explícito de proposta, links e resumo, mais a entrada no índice. Nenhuma outra seção foi alterada |
-| `docs/validation/A02_RELATORIO_ARQUITETURA.md` | Novo | Este relatório |
+| `docs/validation/plano-a/A02_RELATORIO_ARQUITETURA.md` | Novo | Este relatório |
 | `docs/PLANO_ATIVIDADES.md` | A atualizar | A01 marcada como concluída e A02 como em andamento. A edição foi submetida à confirmação de permissão do ambiente |
 
 ### ADRs

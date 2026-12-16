@@ -34,7 +34,7 @@ Estados: [ ] pendente · [~] em execução · [!] bloqueada · [x] verificada. C
 - [x] Rastrear origem, gateway, campanha e ensaio da criação ao download. Confirmar que toda nova simulação declara explicitamente origem=simulado, sem depender do padrão equipamento da API v0.
 - [x] Verificar a recusa de origens incompatíveis na mesma campanha. Para históricos sem origem confiável, exibir “Origem não identificada” sem reclassificar arquivos.
 
-Evidência: `docs/validation/B01_RELATORIO_ORIGEM.md`.
+Evidência: `docs/validation/plano-b/B01_RELATORIO_ORIGEM.md`.
 
 **Aceite** — Os dois caminhos de simulação produzem apenas tempo, duas pressões e metadados. Leitura histórica preservada. Um teste demonstra que o painel não rotula uma simulação como coleta real.
 
@@ -69,7 +69,7 @@ Implementar os dois designs no frontend existente, compartilhando componentes, r
 4. Durante uma simulação ativa, abrir a tela azul. Confirmar que ela permanece sem dados simulados. Retornar à verde e conferir que a simulação continuou.
 5. Verificar que uma pessoa consegue distinguir as duas telas pelos títulos e controles mesmo sem enxergar as cores.
 
-Evidência: `docs/validation/B02_RELATORIO_AMBIENTES.md`.
+Evidência: `docs/validation/plano-b/B02_RELATORIO_AMBIENTES.md`.
 
 **Aceite** — O roteiro passa na aplicação local. Registrar duas capturas da implementação, uma por ambiente, com o mesmo tamanho de janela, e anexar ao relatório B02. Identificar a tela azul como estado de espera sem validação física. A apresentação pode ocorrer neste marco.
 
@@ -79,7 +79,7 @@ Evidência: `docs/validation/B02_RELATORIO_AMBIENTES.md`.
 - [x] Carregar um recorte inicial e consultar apenas novos registros. Usar cursor de chegada por ensaio, independente de tempo e sequência do sensor. Prever ressincronização após reinício ou troca de campanha.
 - [x] Testar chegada 3, 1, 2, retransmissão idêntica, consulta sem novidades e alternância entre ambientes.
 
-Evidência: `docs/validation/B03_RELATORIO_INCREMENTAL.md`.
+Evidência: `docs/validation/plano-b/B03_RELATORIO_INCREMENTAL.md`.
 
 **Aceite** — Depois da sincronização, a série exibida corresponde à persistida, sem omissões ou duplicações. Registrar volume e latência antes e depois nas mesmas condições. O CSV completo permanece disponível.
 
@@ -89,7 +89,7 @@ Evidência: `docs/validation/B03_RELATORIO_INCREMENTAL.md`.
 - [x] Conferir o tratamento da F6. Identificar leituras ilegíveis na interface sem convertê-las em zero ou desenhá-las como medições válidas. Preservar o original e informar ao operador o que ocorreu.
 - [x] Verificar backup, recuperação e retransmissão sem duplicatas. Avaliar log rotativo local com limite de espaço e contexto de campanha, ensaio e instrumento.
 
-Evidência: `docs/validation/B04_RELATORIO_FALHAS.md`.
+Evidência: `docs/validation/plano-b/B04_RELATORIO_FALHAS.md`.
 
 **Aceite** — Uma falha isolada não interrompe os demais instrumentos. Não existe confirmação falsa de gravação. O operador identifica o ensaio afetado e sabe como retomar ou encerrar a coleta.
 
@@ -99,7 +99,7 @@ Evidência: `docs/validation/B04_RELATORIO_FALHAS.md`.
 - [x] Testar downloads por clique, conteúdo e identificação dos arquivos, campanha vazia, troca rápida de origem, temas claro e escuro e indisponibilidade do servidor.
 - [x] Repetir com acesso externo bloqueado e servidor local acessível.
 
-Evidência: `docs/validation/B05_RELATORIO_NAVEGADOR.md`.
+Evidência: `docs/validation/plano-b/B05_RELATORIO_NAVEGADOR.md`.
 
 **Aceite** — Formulários funcionam no navegador, downloads geram arquivos corretos e nenhuma medição cruza ambientes. Registrar navegador, versões e resultados reais.
 
@@ -109,7 +109,7 @@ Evidência: `docs/validation/B05_RELATORIO_NAVEGADOR.md`.
 - [ ] Introduzir atraso, perda e reenvio controlados. Fechar e reabrir o navegador, realizar downloads durante a gravação e repetir após encerrar.
 - [ ] Comparar sequências emitidas, confirmadas, armazenadas e exportadas. Medir memória, tamanho das respostas, latência e erros ao longo da execução.
 
-**Situação: não executada** (15/12/2026). Ver `docs/validation/B06_RELATORIO_CARGA.md`.
+**Situação: não executada** (15/12/2026). Ver `docs/validation/plano-b/B06_RELATORIO_CARGA.md`.
 
 **Aceite** — Nenhuma perda inexplicada de leitura confirmada. Nenhuma duplicata persistida. Para o mesmo corte, o CSV geral corresponde aos individuais por ID. Documentar lacunas provocadas e limitações do ensaio.
 
@@ -119,7 +119,7 @@ Evidência: `docs/validation/B05_RELATORIO_NAVEGADOR.md`.
 - [x] Definir como o gateway descobre os ensaios ativos, identifica origem, interpreta confirmações, trata falhas temporárias e reenvia medições. Distinguir o enlace dos instrumentos do Wi-Fi local entre ESP principal e notebook.
 - [x] Criar exemplos de mensagens válidas, duplicadas, tardias e inválidas. Validá-los no simulador e registrar divergências no contrato.
 
-Evidência (parcial): `docs/validation/B07_RELATORIO_CONTRATO.md`. O primeiro item depende da equipe.
+Evidência (parcial): `docs/validation/plano-b/B07_RELATORIO_CONTRATO.md`. O primeiro item depende da equipe.
 
 **Aceite** — Contrato versionado com decisões confirmadas e pendências identificadas por responsável. Manter F01 pendente enquanto houver incompatibilidade que impeça o primeiro teste físico.
 
@@ -129,7 +129,7 @@ Evidência (parcial): `docs/validation/B07_RELATORIO_CONTRATO.md`. O primeiro it
 - [ ] Atualizar README, contrato, UML e ADRs afetados. Documentar os dois ambientes, limitações, instruções de recuperação e resultados simulados. Registrar pendências de licença, autoria e atribuição BEST.
 - [ ] Registrar commit de referência, comandos, dados de teste, falhas, correções e riscos restantes. Propor versão para integração sem publicar automaticamente.
 
-Evidência (parcial): `docs/validation/B08_RELATORIO_FINAL.md`. Commit de referência: `7f183cf`. Depende da B06.
+Evidência (parcial): `docs/validation/plano-b/B08_RELATORIO_FINAL.md`. Commit de referência: `7f183cf`. Depende da B06.
 
 **Aceite** — O professor consegue reproduzir a demonstração a partir do README. A equipe identifica qual versão usar e quais pontos dependem de teste físico. F01 continua separada do Plano B.
 

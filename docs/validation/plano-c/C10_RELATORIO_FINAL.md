@@ -79,4 +79,4 @@ Registrados, sem correção: o registro de uma campanha cujo início falhou fica
 
 ## 6. Reprodução por outra pessoa
 
-Instalação conforme o README; depois, `./abrir-painel.sh` (ou `.venv/bin/python iniciar_painel.py`), abrir **Simulação de ensaio** e seguir o [tutorial](../../README.md#tutorial-uma-simulação-com-cinco-infiltrômetros). Os comandos da § 1 repetem a verificação.
+Instalação conforme o README; depois, `./abrir-painel.sh` (ou `.venv/bin/python iniciar_painel.py`), abrir **Simulação de ensaio** e seguir o [tutorial](../../../README.md#tutorial-uma-simulação-com-cinco-infiltrômetros). Os comandos da § 1 repetem a verificação.

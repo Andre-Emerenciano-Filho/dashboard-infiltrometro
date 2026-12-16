@@ -1,5 +1,9 @@
 # Changelog
 
+## Não lançado — Pastas de documentação (16/12/2026)
+
+- `docs/validation/` agrupada por plano e auditorias; guia e contrato de integração em `docs/integracao/`; material do agente em `docs/agente/`. Nenhum arquivo apagado; código e lançadores não mudaram.
+
 ## Não lançado — Auditoria final (16/12/2026)
 
 - README revisto; índice em `docs/README.md`; registro metodológico movido para `docs/validation/`; planilha movida para `docs/`.
@@ -8,7 +12,7 @@
 ## Não lançado — Plano D: do JSON ao CSV (16/12/2026)
 
 ### Adicionado
-- Modo ESP no simulador (`--emular-esp`, `--descobrir`, `--falhas`, `--taxa`, `--tentativas`, `--registro`), matriz `tools/plano_d_matrix.py` e [guia de integração da ESP32](docs/GUIA_INTEGRACAO_ESP32.md).
+- Modo ESP no simulador (`--emular-esp`, `--descobrir`, `--falhas`, `--taxa`, `--tentativas`, `--registro`), matriz `tools/plano_d_matrix.py` e [guia de integração da ESP32](docs/integracao/GUIA_INTEGRACAO_ESP32.md).
 
 ### Corrigido
 - Consolidado da campanha não sai mais incompleto em silêncio quando um ensaio some ou fica com metadados ilegíveis (`409`).

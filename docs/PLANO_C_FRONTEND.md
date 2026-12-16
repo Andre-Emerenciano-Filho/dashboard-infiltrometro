@@ -128,7 +128,7 @@ recebido_em;infiltrometro_id;ensaio_id;sequencia;tempo_ms;pressao_ar_kpa;pressao
 
 - Rodar a suíte completa em ambiente isolado com arquivos temporários, incluindo Playwright e Ruff. Verificar operação sem internet e ausência de requisições externas. Registrar comandos, versões, resultados, testes omitidos e motivos.
 - Fechar README com tutorial curto ilustrado, formatos de CSV, identificação de origem, limitações e solução de falhas. Atualizar contrato de dados, integração, changelog, ADRs e fontes UML com SVG/PNG quando afetados.
-- Produzir `docs/validation/C10_RELATORIO_FINAL.md` com comparativo antes/depois de toques, digitação, tamanho inicial, integridade dos downloads e pendências. Vincular evidências sem dados reais.
+- Produzir `docs/validation/plano-c/C10_RELATORIO_FINAL.md` com comparativo antes/depois de toques, digitação, tamanho inicial, integridade dos downloads e pendências. Vincular evidências sem dados reais.
 - **Aceite** — fluxo reproduzível por outra pessoa, sem regressões abertas de integridade ou isolamento. Indicar separadamente B06, B07 e F01. Nenhuma declaração de prontidão física baseada nos mocks.
 
 ## 4. Regras de execução e economia de tokens
@@ -136,5 +136,5 @@ recebido_em;infiltrometro_id;ensaio_id;sequencia;tempo_ms;pressao_ar_kpa;pressao
 1. Seguir `CLAUDE.md`, especialmente §§ 6–9. Consultar apenas as skills pertinentes. Usar comunicação operacional breve e documentação técnica completa.
 2. Corrigir comportamento compartilhado na interface de origem e verificar consumidores. Manter exceções específicas no componente responsável. Preservar Flask, Jinja, CSS, JS modular e SVG local. Sem CDN, framework novo, banco, login ou firmware.
 3. Antes de cada mudança, caracterizar o comportamento afetado. Executar testes por impacto e Ruff quando aplicável. Mudanças visuais exigem navegador nos ambientes afetados e ambos os temas para CSS. Ampliar para consumidores, contratos e integridade conforme o risco. Suíte completa na C10 ou antecipada por mudança estrutural de alto risco ou regressão incerta.
-4. Atualizar somente documentação afetada em cada entrega. Manter um registro incremental em `docs/validation/PLANO_C_EXECUCAO.md` com etapa, commit-base, arquivos, comandos, resultado, falhas, risco e próximo passo. Evitar repetir logs e relatórios no chat.
+4. Atualizar somente documentação afetada em cada entrega. Manter um registro incremental em `docs/validation/plano-c/PLANO_C_EXECUCAO.md` com etapa, commit-base, arquivos, comandos, resultado, falhas, risco e próximo passo. Evitar repetir logs e relatórios no chat.
 5. Manter o histórico intacto. Não publicar, criar commits, executar push ou iniciar hardware sem autorização. Em conflito de requisitos, registrar a decisão necessária e avançar apenas nas partes independentes.

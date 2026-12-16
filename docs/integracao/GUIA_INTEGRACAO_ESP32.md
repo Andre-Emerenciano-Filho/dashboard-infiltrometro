@@ -4,7 +4,7 @@ Para a equipe de hardware. Descreve o que a ESP precisa fazer para que cada medi
 
 > **Situação (16/12/2026):** o lado do servidor está implementado e verificado com dados simulados. **Nada foi testado em hardware.** Os itens marcados como *hipótese* precisam ser confirmados pela equipe (seção 10).
 
-Referências: [contrato de dados](data_contract.md) (tipos e códigos), [contrato de integração](integration_contract.md) (comportamento do gateway).
+Referências: [contrato de dados](../data_contract.md) (tipos e códigos), [contrato de integração](integration_contract.md) (comportamento do gateway).
 
 ## 1. Dois enlaces diferentes
 

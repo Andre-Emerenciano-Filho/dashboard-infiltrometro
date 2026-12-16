@@ -43,7 +43,7 @@ Confirmar a existência e localização das skills na versão escolhida; não in
 
 1. Abrir nova sessão na raiz do projeto após copiar arquivos e instalar o que foi autorizado.
 2. Conferir `/help` e lista de skills/plugins (nomes podem ter prefixo); invocar a skill apropriada pelo nome ou pelo comando mostrado. Usar `/doctor` se disponível para diagnóstico.
-3. Registrar origem, commit/versão, data, escopo e eventuais hooks em `docs/skills-lock.md` (sem segredos). Se uma skill não carregar, registrar e seguir procedimento manual em vez de fingir uso.
+3. Registrar origem, commit/versão, data, escopo e eventuais hooks em `docs/agente/skills-lock.md` (sem segredos). Se uma skill não carregar, registrar e seguir procedimento manual em vez de fingir uso.
 4. Antes de editar documentação, desligar Caveman e invocar `proj_infiltro-docs`. Para bug: systematic-debugging → teste de regressão → correção → verification-before-completion. Para interface: webapp-testing → evidências → revisão. Para alteração complexa: writing-plans → TDD → revisão → verificação.
 
 Referências: [Claude Code — Skills](https://code.claude.com/docs/en/skills), [Claude Code — CLAUDE.md](https://code.claude.com/docs/en/memory), [CFF](https://citation-file-format.github.io/), [GitHub — CITATION](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-citation-files), [FAIR para software de pesquisa](https://guides.library.cmu.edu/researchdatamanagement/FAIR_software).

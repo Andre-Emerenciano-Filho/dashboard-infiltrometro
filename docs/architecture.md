@@ -35,7 +35,7 @@ Módulos existentes: `core`, `modules/{gateway, devices, experiment, distributio
 | Consulta incremental (ADR-0014) | `dashboard/incremental.py`; `web/assets/js/series.js` |
 | Defeitos isolados por ensaio (ADR-0008) | `CsvRepository.describe`/`defect`, `recovery.find_defect`, `_defeito.jinja` |
 | Log local rotativo (ADR-0010) | `configure_logging(folder=...)`, ligado pelo lançador |
-| Integração com o gateway | [proposta](integration_contract.md) |
+| Integração com o gateway | [proposta](integracao/integration_contract.md) |
 
 ## 0.2. Acréscimos do Plano C
 

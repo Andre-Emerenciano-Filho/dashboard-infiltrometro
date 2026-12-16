@@ -24,4 +24,4 @@ Formato: contexto, alternativas, decisão proposta, justificativa, consequência
 
 Os ADRs 0013 e 0014 registram decisões do Plano B, e os 0015 e 0016 do Plano C, e o 0017 do Plano D; aguardam aprovação do responsável.
 
-Referências comuns: [`../architecture.md`](../architecture.md), [`../validation/A01_RELATORIO_AUDITORIA.md`](../validation/A01_RELATORIO_AUDITORIA.md) (problemas P-xx, mapa R01–R20, sondagens Pxx).
+Referências comuns: [`../architecture.md`](../architecture.md), [`../validation/A01_RELATORIO_AUDITORIA.md`](../validation/plano-a/A01_RELATORIO_AUDITORIA.md) (problemas P-xx, mapa R01–R20, sondagens Pxx).

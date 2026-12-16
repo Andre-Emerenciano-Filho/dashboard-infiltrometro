@@ -18,9 +18,9 @@ Não serve como evidência de estabilidade prolongada: não há lacunas provocad
 2. Rodar, com o notebook ligado por pouco mais de uma hora:
 
 ```bash
-.venv/bin/python tools/load_test.py --instruments 5 --seconds 3600 --out docs/validation/evidencias_B06/carga_5.json
+.venv/bin/python tools/load_test.py --instruments 5 --seconds 3600 --out docs/validation/plano-b/evidencias_B06/carga_5.json
 ```
 
 ```bash
-.venv/bin/python tools/load_test.py --instruments 12 --seconds 3600 --out docs/validation/evidencias_B06/carga_12.json
+.venv/bin/python tools/load_test.py --instruments 12 --seconds 3600 --out docs/validation/plano-b/evidencias_B06/carga_12.json
 ```

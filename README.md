@@ -285,12 +285,12 @@ A tela real ainda **não foi validada com equipamento**: sem a ESP, ela só most
 
 1. Abra **Simulação de ensaio** (`/painel/simulado`). A seção **Novo ensaio** mostra a `ESP-01` simulada e um cartão por infiltrômetro: `INF-01` a `INF-05` online e marcados, `INF-06` offline e bloqueado. A contagem diz **5 selecionados de 6**.
 
-   ![Preparação da simulação, 1280 × 800](docs/validation/evidencias_C09/1280_claro_preparacao.png)
+   ![Preparação da simulação, 1280 × 800](docs/validation/plano-c/evidencias_C09/1280_claro_preparacao.png)
 
 2. Desmarque os que não quiser (ou use **Limpar** e marque um a um). O nome já vem sugerido e pode ser editado. Clique em **Iniciar simulação**: nada precisa ser digitado.
 3. O painel abre a **tela da coleta**, com cronômetro, registros gravados, quantos comunicam, a última leitura e um cartão por infiltrômetro (**Recebendo**, **Aguardando primeira leitura**, **Sem comunicação**, **Falha de leitura** ou **Encerrado**). A simulação envia uma leitura por segundo de cada um, no servidor, mesmo com o navegador fechado.
 
-   ![Tela da coleta em 390 × 844, tema escuro](docs/validation/evidencias_C09/390_escuro_coleta.png)
+   ![Tela da coleta em 390 × 844, tema escuro](docs/validation/plano-c/evidencias_C09/390_escuro_coleta.png)
 
 4. Para terminar antes, toque em **Encerrar coleta** e confirme. O diálogo diz o nome, a ESP, quantos ensaios serão encerrados e se a simulação será interrompida; só essa coleta é afetada.
 5. Com a coleta encerrada, o topo oferece **Baixar CSV bruto geral**. Abaixo, há o CSV simplificado geral e, por infiltrômetro, o bruto e o simplificado. Toque num cartão para abrir o infiltrômetro; **Baixar CSV bruto** fica no topo dessa página.
@@ -505,13 +505,13 @@ O Ruff não aponta ocorrências. A antiga B905 de `armazenamento.py` saiu junto 
 | [tests/integration/](tests/integration/) | N = 1, 2, 4, 5 e 12 por HTTP real com perda, reenvio e reinício; limite de corpo, cabeçalhos, outra origem, `--host`, Ctrl+C e páginas sem endereço externo |
 | [tests/infiltro/test_app_factory.py](tests/infiltro/test_app_factory.py) | `create_app` com armazenamento injetado e apps isolados, erro 500 em JSON na API e HTML nas páginas, fachada `app.py` e ausência de imports circulares |
 
-Último resultado da suíte completa no Linux (Python 3.12.3, 16/12/2026): **`468 passed`**, incluindo os testes de navegador, com a rede isolada (ver [auditoria final](docs/validation/AUDITORIA_FINAL.md)):
+Último resultado da suíte completa no Linux (Python 3.12.3, 16/12/2026): **`468 passed`**, incluindo os testes de navegador, com a rede isolada (ver [auditoria final](docs/validation/auditorias/AUDITORIA_FINAL.md)):
 
 ```bash
 unshare -rn sh -c 'ip link set lo up && .venv/bin/python -m pytest -q'
 ```
 
-As falhas encontradas entre a A08 e a A15 e suas correções estão no [registro de falhas](docs/validation/REGISTRO_FALHAS_A08_A15.md). Os testes de navegador exigem `requirements-dev.txt` e o Google Chrome; sem eles, são pulados.
+As falhas encontradas entre a A08 e a A15 e suas correções estão no [registro de falhas](docs/validation/plano-a/REGISTRO_FALHAS_A08_A15.md). Os testes de navegador exigem `requirements-dev.txt` e o Google Chrome; sem eles, são pulados.
 
 ### Simulador de linha de comando
 
@@ -549,13 +549,13 @@ Se o simulador parar antes do encerramento, abra a página do ensaio e clique em
 .venv/bin/python simulador.py --emular-esp --total 5 --quantidade 30 --intervalo 1 --seed 7 --falhas duplicada,atraso,perda_resposta,queda --registro registro.jsonl
 ```
 
-A matriz de integração (1, 5, 10 e 20 instrumentos, concorrência, falhas e reinício) roda num servidor temporário com `.venv/bin/python tools/plano_d_matrix.py --out relatorio.json`. Para quem vai programar o firmware: [guia da ESP32](docs/GUIA_INTEGRACAO_ESP32.md). Resultados: [relatório do Plano D](docs/validation/RELATORIO_PLANO_D.md). Nada disso substitui teste com hardware.
+A matriz de integração (1, 5, 10 e 20 instrumentos, concorrência, falhas e reinício) roda num servidor temporário com `.venv/bin/python tools/plano_d_matrix.py --out relatorio.json`. Para quem vai programar o firmware: [guia da ESP32](docs/integracao/GUIA_INTEGRACAO_ESP32.md). Resultados: [relatório do Plano D](docs/validation/plano-d/RELATORIO_PLANO_D.md). Nada disso substitui teste com hardware.
 
 ---
 
 ## ⏱️ Desempenho Medido
 
-**Integração (16/12/2026, loopback, 30 leituras por instrumento).** Confirmação em torno de 2 ms com envio sequencial de 1 a 20 instrumentos; com 20 emissores simultâneos, p95 de 18,5 ms; pico de memória do servidor perto de 39 MiB; nenhuma leitura faltando, extra ou diferente ([relatório do Plano D](docs/validation/RELATORIO_PLANO_D.md)). Não é a frequência dos sensores nem uma capacidade máxima.
+**Integração (16/12/2026, loopback, 30 leituras por instrumento).** Confirmação em torno de 2 ms com envio sequencial de 1 a 20 instrumentos; com 20 emissores simultâneos, p95 de 18,5 ms; pico de memória do servidor perto de 39 MiB; nenhuma leitura faltando, extra ou diferente ([relatório do Plano D](docs/validation/plano-d/RELATORIO_PLANO_D.md)). Não é a frequência dos sensores nem uma capacidade máxima.
 
 **Consultas com históricos maiores.** Medição de 15/12/2026 em um computador de desenvolvimento (AMD Ryzen 5 5600, ext4), com o app Flask chamado em processo (sem rede), 5 infiltrômetros e dados simulados. Não há meta acordada e isto não mede a rede de campo.
 
@@ -574,7 +574,7 @@ Essa tabela é anterior à B03. Desde então a visão geral pede só o que é no
 | Fatia inicial de 1.000 por ensaio | 41 ms | 684 KiB |
 | Sem novidades | 30 ms | 1 KiB |
 
-**A coleta prolongada com falhas provocadas ainda não foi executada** ([B06](docs/validation/B06_RELATORIO_CARGA.md)): não há evidência de estabilidade em coletas longas.
+**A coleta prolongada com falhas provocadas ainda não foi executada** ([B06](docs/validation/plano-b/B06_RELATORIO_CARGA.md)): não há evidência de estabilidade em coletas longas.
 
 ---
 
@@ -627,12 +627,12 @@ Monólito modular Flask, organizado por funcionalidade: a fonte (ESP ou `MockGat
 |---|---|
 | [Arquitetura](docs/architecture.md) | Estado implementado, módulos, fluxos e desvios em relação ao desenho |
 | [Contrato de dados](docs/data_contract.md) | Campos, validação, erros, arquivos e exportações |
-| [Contrato de integração](docs/integration_contract.md) | Proposta ESP principal ↔ notebook e pendências |
-| [Guia da ESP32](docs/GUIA_INTEGRACAO_ESP32.md) | Passo a passo do firmware, com exemplos executáveis |
+| [Contrato de integração](docs/integracao/integration_contract.md) | Proposta ESP principal ↔ notebook e pendências |
+| [Guia da ESP32](docs/integracao/GUIA_INTEGRACAO_ESP32.md) | Passo a passo do firmware, com exemplos executáveis |
 | [Registros de decisão](docs/adr/README.md) | 17 ADRs, com a situação de implementação |
 | [Diagramas UML](docs/uml/README.md) | Casos de uso e sequência |
-| [Plano D](docs/PLANO_D_INTEGRACAO_JSON_CSV.md) | Do JSON ao CSV, D01–D10 ([relatório](docs/validation/RELATORIO_PLANO_D.md)) |
-| [Plano C](docs/PLANO_C_FRONTEND.md) | Frontend de campo, C01–C10 ([registro](docs/validation/PLANO_C_EXECUCAO.md), [relatório final](docs/validation/C10_RELATORIO_FINAL.md)) |
+| [Plano D](docs/PLANO_D_INTEGRACAO_JSON_CSV.md) | Do JSON ao CSV, D01–D10 ([relatório](docs/validation/plano-d/RELATORIO_PLANO_D.md)) |
+| [Plano C](docs/PLANO_C_FRONTEND.md) | Frontend de campo, C01–C10 ([registro](docs/validation/plano-c/PLANO_C_EXECUCAO.md), [relatório final](docs/validation/plano-c/C10_RELATORIO_FINAL.md)) |
 | [Plano B](docs/PLANO_B_ESTABILIZACAO.md) | Estabilização, B01–B08 |
 | [Plano de atividades](docs/PLANO_ATIVIDADES.md) | Plano A (histórico) e F01 |
 | [Validação](docs/validation/) | Relatórios por etapa (A01–A15, B01–B08, C01–C10) e evidências |
@@ -651,7 +651,7 @@ Monólito modular Flask, organizado por funcionalidade: a fonte (ESP ou `MockGat
 - Windows: os iniciadores foram mantidos, mas esta versão só foi testada em Linux.
 - Os ambientes real e simulado foram verificados só com dados simulados e sem a ESP.
 - A presença dos infiltrômetros (online, offline) só existe na simulação; no real, a ESP ainda não a informa e o início é pela configuração manual.
-- O contrato de integração é uma [proposta](docs/integration_contract.md), ainda não acordada com a equipe de hardware.
+- O contrato de integração é uma [proposta](docs/integracao/integration_contract.md), ainda não acordada com a equipe de hardware.
 
 ---
 
